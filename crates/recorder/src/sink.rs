@@ -44,8 +44,13 @@ pub struct TickSink {
     flush_rows: usize,
     buffer: Vec<TickRow>,
     writer: Option<(ArrowWriter<File>, String)>,
+    last_flush: std::time::Instant,
     pub rows_written: u64,
 }
+
+/// Maksymalny czas przetrzymywania ticków w pamięci — nawet przy małym
+/// ruchu dane trafiają na dysk co najwyżej po tym czasie.
+const MAX_BUFFER_AGE: std::time::Duration = std::time::Duration::from_secs(30);
 
 impl TickSink {
     pub fn new(out_dir: &str, flush_rows: usize) -> Result<Self> {
@@ -71,6 +76,7 @@ impl TickSink {
             flush_rows,
             buffer: Vec::new(),
             writer: None,
+            last_flush: std::time::Instant::now(),
             rows_written: 0,
         })
     }
@@ -82,13 +88,14 @@ impl TickSink {
 
     pub fn push(&mut self, row: TickRow) -> Result<()> {
         self.buffer.push(row);
-        if self.buffer.len() >= self.flush_rows {
+        if self.buffer.len() >= self.flush_rows || self.last_flush.elapsed() >= MAX_BUFFER_AGE {
             self.flush()?;
         }
         Ok(())
     }
 
     pub fn flush(&mut self) -> Result<()> {
+        self.last_flush = std::time::Instant::now();
         if self.buffer.is_empty() {
             return Ok(());
         }
