@@ -1,0 +1,18 @@
+[project]
+name = "quantlab-research"
+version = "0.1.0"
+description = "Warstwa badawcza quantlab: analiza ticków, ML, backtesting"
+requires-python = ">=3.11"
+dependencies = [
+    "polars>=1.0",
+    "pyarrow>=16",
+    "numpy",
+    "lightgbm",
+    "scikit-learn",
+    "matplotlib",
+    "jupyterlab",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["quantlab_research*"]

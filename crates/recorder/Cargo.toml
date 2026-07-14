@@ -1,0 +1,16 @@
+[package]
+name = "recorder"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ctrader = { path = "../ctrader" }
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+arrow = "55"
+parquet = { version = "55", features = ["arrow", "snap"] }
+chrono = "0.4"

@@ -1,0 +1,17 @@
+# Skopiuj do config/recorder.toml i uzupełnij danymi z https://openapi.ctrader.com
+# (zakładka Applications → utwórz aplikację → Credentials; token przez OAuth playground).
+# config/recorder.toml jest w .gitignore — sekrety nie trafią do repo.
+
+host = "demo.ctraderapi.com"
+port = 5035
+
+client_id = "TWOJ_CLIENT_ID"
+client_secret = "TWOJ_CLIENT_SECRET"
+access_token = "TWOJ_ACCESS_TOKEN"
+ctid_trader_account_id = 0  # ID konta demo (liczba, nie login)
+
+# Nazwy symboli u Pepperstone (sprawdź dokładne nazwy w cTrader).
+symbols = ["XAUUSD", "EURUSD", "USDJPY", "US500", "NAS100", "XTIUSD", "BTCUSD"]
+
+out_dir = "data/ticks"
+flush_rows = 5000

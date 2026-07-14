@@ -1,0 +1,7 @@
+/target
+/data
+config/recorder.toml
+research/.venv
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

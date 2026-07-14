@@ -1,0 +1,18 @@
+[package]
+name = "ctrader"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow.workspace = true
+tokio.workspace = true
+prost.workspace = true
+tracing.workspace = true
+bytes = "1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "tls12", "logging", "std"] }
+webpki-roots = "0.26"
+
+[build-dependencies]
+prost-build = "0.13"
+protoc-bin-vendored = "3"
