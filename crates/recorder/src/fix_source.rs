@@ -176,6 +176,7 @@ pub async fn run(cfg: Config) -> Result<()> {
 
     let mut ids = Vec::new();
     let mut id_to_name: HashMap<i64, String> = HashMap::new();
+    let mut missing = Vec::new();
     for name in &cfg.symbols {
         let upper = name.to_uppercase();
         match name_to_id.get(&upper) {
@@ -183,13 +184,21 @@ pub async fn run(cfg: Config) -> Result<()> {
                 ids.push(id);
                 id_to_name.insert(id, upper);
             }
-            None => bail!(
-                "symbol {name} nieznaleziony w SecurityList — sprawdź zrzut \
-                 {}/fix_symbols.tsv albo dodaj [fix.symbol_ids] w configu",
-                cfg.out_dir
-            ),
+            None => missing.push(name.clone()),
         }
     }
+    if !missing.is_empty() {
+        warn!(
+            "symbole nieznalezione w SecurityList (pomijam): {missing:?} — \
+             sprawdź zrzut {}/fix_symbols.tsv albo dodaj [fix.symbol_ids] w configu",
+            cfg.out_dir
+        );
+    }
+    anyhow::ensure!(
+        !ids.is_empty(),
+        "żaden symbol z configu nie został znaleziony — sprawdź {}/fix_symbols.tsv",
+        cfg.out_dir
+    );
     info!("FIX: subskrybuję {} symboli: {:?}", ids.len(), cfg.symbols);
     tx.market_data_request("md-1", &ids).await?;
 
