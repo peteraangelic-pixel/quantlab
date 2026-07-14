@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build (release)
+        run: cargo build --workspace --release
+      - name: Test
+        run: cargo test --workspace
+      - name: Upload recorder binary (Linux)
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorder-linux-x86_64
+          path: target/release/recorder
+          retention-days: 14

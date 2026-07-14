@@ -48,6 +48,18 @@ Recorder trzyma połączenie (heartbeat co 10 s), po `Ctrl+C` domyka plik.
 Ceny: kolumny `bid`/`ask` to float (raw/100000); `bid_raw`/`ask_raw` to
 oryginalne wartości uint64 — do obliczeń bez utraty precyzji.
 
+## GitHub / CI
+
+Repo: <https://github.com/peteraangelic-pixel/quantlab> (prywatne).
+
+- `ci.yml` — build + testy Rust na każdy push/PR; artefakt `recorder` (Linux).
+- `backtest.yml` — szkielet równoległych backtestów (matrix per zestaw
+  parametrów); aktywny od Etapu 4, gdy powstanie backtester.
+
+Uwaga: sekrety brokera (`config/recorder.toml`) i dane (`data/`) są w
+`.gitignore` — nigdy nie trafiają na GitHub. Do CI potrzebującego dostępu
+do API używaj GitHub Secrets, nie plików w repo.
+
 ## Wymagania toolchain (Windows)
 
 - Rust (toolchain `x86_64-pc-windows-gnu`) + MinGW-w64

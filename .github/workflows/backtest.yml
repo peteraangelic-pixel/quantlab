@@ -1,0 +1,29 @@
+# Równoległe backtesty strategii na matrixie Actions.
+# Szkielet na Etap 4 (docs/ROADMAP.md): każda kombinacja parametrów dostaje
+# własny job; wyniki (metryki po kosztach) zbiera job "report".
+# Uruchamiany wyłącznie ręcznie, dopóki backtester (Etap 1) nie istnieje.
+
+name: Backtest matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: "Ścieżka do pliku z siatką parametrów (JSON)"
+        required: false
+        default: "research/experiments/grid.json"
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Docelowo generowane dynamicznie z inputs.config przez job wstępny.
+        slice: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Placeholder
+        run: |
+          echo "Backtester jeszcze nie istnieje (Etap 1 w docs/ROADMAP.md)."
+          echo "Ten job będzie uruchamiał: research/ backtest --grid ${{ inputs.config }} --slice ${{ matrix.slice }}/4"
