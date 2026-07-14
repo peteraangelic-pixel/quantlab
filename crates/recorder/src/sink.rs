@@ -10,22 +10,34 @@ use chrono::{DateTime, Utc};
 use parquet::arrow::ArrowWriter;
 use parquet::basic::Compression;
 use parquet::file::properties::WriterProperties;
+use parquet::format::KeyValue;
 use tracing::info;
 
-/// Ceny spot w Open API są przesyłane jako uint64 * 100000.
+/// Ceny spot w Open API są przesyłane jako uint64 * 100000; ceny z FIX
+/// (dziesiętne stringi) normalizujemy do tej samej skali.
 pub const PRICE_SCALE: f64 = 100_000.0;
 
 pub struct TickRow {
     pub recv_ts_ms: i64,
+    /// Znacznik czasu brokera (Open API: spot timestamp; FIX: SendingTime).
     pub event_ts_ms: Option<i64>,
     pub symbol: String,
     pub symbol_id: i64,
     pub bid_raw: Option<u64>,
     pub ask_raw: Option<u64>,
+    /// Wolumeny top-of-book, jeśli źródło je podaje (FIX: tag 271).
+    pub bid_vol: Option<f64>,
+    pub ask_vol: Option<f64>,
+    /// Numer sekwencyjny wiadomości źródła (FIX: tag 34).
+    pub seq: Option<u64>,
+    /// "fix" | "openapi"
+    pub src: &'static str,
 }
 
 /// Zapis ticków do plików parquet rotowanych co godzinę:
-/// `<out_dir>/ticks-YYYYMMDD-HH.parquet`.
+/// `<out_dir>/ticks-YYYYMMDD-HH.parquet`. Metadane pliku niosą wersję
+/// recordera i commit — żeby każdy plik dało się zawsze przypisać do kodu,
+/// który go wytworzył.
 pub struct TickSink {
     out_dir: PathBuf,
     schema: Arc<Schema>,
@@ -48,6 +60,10 @@ impl TickSink {
             Field::new("ask_raw", DataType::UInt64, true),
             Field::new("bid", DataType::Float64, true),
             Field::new("ask", DataType::Float64, true),
+            Field::new("bid_vol", DataType::Float64, true),
+            Field::new("ask_vol", DataType::Float64, true),
+            Field::new("seq", DataType::UInt64, true),
+            Field::new("src", DataType::Utf8, false),
         ]));
         Ok(Self {
             out_dir,
@@ -88,6 +104,13 @@ impl TickSink {
             let file = File::create(&path)?;
             let props = WriterProperties::builder()
                 .set_compression(Compression::SNAPPY)
+                .set_key_value_metadata(Some(vec![
+                    KeyValue::new(
+                        "recorder_version".to_string(),
+                        env!("CARGO_PKG_VERSION").to_string(),
+                    ),
+                    KeyValue::new("git_commit".to_string(), env!("GIT_HASH").to_string()),
+                ]))
                 .build();
             let writer = ArrowWriter::try_new(file, self.schema.clone(), Some(props))?;
             self.writer = Some((writer, key));
@@ -102,6 +125,10 @@ impl TickSink {
         let mut ask_raw = UInt64Builder::with_capacity(n);
         let mut bid = Float64Builder::with_capacity(n);
         let mut ask = Float64Builder::with_capacity(n);
+        let mut bid_vol = Float64Builder::with_capacity(n);
+        let mut ask_vol = Float64Builder::with_capacity(n);
+        let mut seq = UInt64Builder::with_capacity(n);
+        let mut src = StringBuilder::new();
         for r in self.buffer.drain(..) {
             recv_ts.append_value(r.recv_ts_ms);
             event_ts.append_option(r.event_ts_ms);
@@ -111,6 +138,10 @@ impl TickSink {
             ask_raw.append_option(r.ask_raw);
             bid.append_option(r.bid_raw.map(|v| v as f64 / PRICE_SCALE));
             ask.append_option(r.ask_raw.map(|v| v as f64 / PRICE_SCALE));
+            bid_vol.append_option(r.bid_vol);
+            ask_vol.append_option(r.ask_vol);
+            seq.append_option(r.seq);
+            src.append_value(r.src);
         }
         let batch = RecordBatch::try_new(
             self.schema.clone(),
@@ -123,6 +154,10 @@ impl TickSink {
                 Arc::new(ask_raw.finish()),
                 Arc::new(bid.finish()),
                 Arc::new(ask.finish()),
+                Arc::new(bid_vol.finish()),
+                Arc::new(ask_vol.finish()),
+                Arc::new(seq.finish()),
+                Arc::new(src.finish()),
             ],
         )?;
         if let Some((writer, _)) = &mut self.writer {

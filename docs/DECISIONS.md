@@ -68,6 +68,27 @@ stwierdzić, czy cokolwiek wnoszą.
   (wygodna do pytań „jaki mam PnL"), nie strumień o niskiej latencji.
   Wykonanie i dane: wyłącznie Open API (protobuf/TLS).
 
+## FIX obok Open API (2026-07-15)
+
+Aplikacja Open API czeka na zatwierdzenie KYC ("Submitted") i cTrader nie
+oferuje mock-tokenów. FIX API działa natychmiast (hasło konta + dane sesji
+z cTrader desktop), więc recorder obsługuje oba źródła (`source = "fix" |
+"openapi"`). FIX QUOTE wystarcza do ticków bid/ask (+ wolumeny top-of-book,
+których Open API w spotach nie daje). Ograniczenia FIX: brak historii,
+uboższe metadane symboli; dlatego Open API pozostaje kanałem docelowym
+(historia, zlecenia z etykietami), a FIX odblokowuje Etap 0 od dziś.
+Sesja TRADE (port 5212) istnieje, ale wykonanie budujemy na Open API.
+
+## Format danych (decyzje schematu)
+
+Zapisujemy surowe fakty, NIE pochodne: mid i spread są zawsze wyliczalne
+z bid/ask — ich zapis to redundancja i ryzyko niespójności. Zapisujemy za
+to: `recv_ts_ms` (zegar lokalny), `event_ts_ms` (zegar brokera → latencja
+= różnica), `seq` (numer sekwencyjny źródła → wykrywanie luk), `src`
+(fix/openapi), `bid_vol`/`ask_vol` (FIX daje wolumeny top-of-book — cenne
+do cech mikrostruktury), a w metadanych każdego pliku Parquet: wersję
+recordera i commit git. Rotacja godzinowa, kompresja Snappy.
+
 ## Protokół anty-overfitting (obowiązuje każdą metodę)
 
 1. Chronologiczny podział: trening → walidacja krocząca (walk-forward) →

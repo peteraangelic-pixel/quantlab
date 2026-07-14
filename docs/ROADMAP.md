@@ -1,9 +1,13 @@
 # Roadmapa
 
 Każdy etap ma kryterium wyjścia — nie przechodzimy dalej bez jego spełnienia.
+Etapy 1–3 NIE czekają na zakończenie Etapu 0: gdy recorder zbiera dane w tle,
+równolegle budujemy replay, backtester i arenę — na danych, które już są
+(każda godzina nagrywania od razu nadaje się do developmentu).
 
-## Etap 0 — Dane (TERAZ)
-Recorder nagrywa ticki 24/5 dla koszyka symboli do Parquet.
+## Etap 0 — Dane (DZIAŁA W TLE)
+Recorder nagrywa ticki 24/5 dla koszyka symboli do Parquet. Źródło: FIX
+QUOTE (od razu) i/lub Open API (po zatwierdzeniu aplikacji KYC).
 **Wyjście:** ≥ 2 tygodnie ciągłych danych bez luk (poza weekendami),
 dashboard sanity-check w Pythonie (liczba ticków/h, spread w czasie).
 
@@ -12,6 +16,17 @@ Symulator na tickach: spread z danych (nie stały!), prowizja Pepperstone
 (7 USD/lot round-trip na Razor), model poślizgu i latencji (params z góry
 pesymistyczne). **Wyjście:** strategia losowa traci dokładnie koszty;
 strategia buy&hold odtwarza ruch ceny; testy jednostkowe księgowości PnL.
+
+## Etap 1.5 — Virtual Trading Arena
+Środowisko, w którym N agentów (docelowo setki) dostaje identyczny strumień
+ticków — z Replay Engine (research/quantlab_research/replay.py) albo na
+żywo — i prowadzi papierowe portfele wyceniane przez backtester z Etapu 1.
+Żaden agent nie wysyła zleceń do brokera; wszystkie decyzje są logowane.
+Arena służy do PORÓWNYWANIA strategii na identycznych danych, ale selekcja
+zwycięzców podlega protokołowi anty-overfitting (wyniki „na żywo w arenie"
+to wciąż tylko jedna próbka — nie zastępują walidacji walk-forward).
+**Wyjście:** arena odtwarza dzień ticków dla ≥ 100 agentów szybciej niż
+w czasie rzeczywistym, z deterministycznym wynikiem przy powtórce.
 
 ## Etap 2 — Baseline + wybór instrumentu
 Cechy z ticków (mikrostruktura: imbalance, tempo ticków, zmiany spreadu,

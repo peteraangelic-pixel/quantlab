@@ -469,6 +469,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5baebc0774151f905a1a2cc41989300b1e6fbb29aff0ceffa1064fdd3088d582"
 
 [[package]]
+name = "fix"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "rustls",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+ "webpki-roots 0.26.11",
+]
+
+[[package]]
 name = "fixedbitset"
 version = "0.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1150,6 +1163,7 @@ dependencies = [
  "arrow",
  "chrono",
  "ctrader",
+ "fix",
  "parquet",
  "serde",
  "tokio",
