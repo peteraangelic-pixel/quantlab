@@ -43,7 +43,11 @@ pub struct TickSink {
     schema: Arc<Schema>,
     flush_rows: usize,
     buffer: Vec<TickRow>,
-    writer: Option<(ArrowWriter<File>, String)>,
+    /// (writer, klucz godziny, ścieżka .partial)
+    writer: Option<(ArrowWriter<File>, String, PathBuf)>,
+    /// Unikalny sufiks nazw plików tej sesji — restart w obrębie tej samej
+    /// godziny NIE nadpisze pliku poprzedniego procesu.
+    session_id: u64,
     last_flush: std::time::Instant,
     pub rows_written: u64,
 }
@@ -76,6 +80,10 @@ impl TickSink {
             flush_rows,
             buffer: Vec::new(),
             writer: None,
+            session_id: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs(),
             last_flush: std::time::Instant::now(),
             rows_written: 0,
         })
@@ -101,12 +109,16 @@ impl TickSink {
         }
         let key = Self::hour_key(self.buffer[0].recv_ts_ms);
         let rotate = match &self.writer {
-            Some((_, current)) => *current != key,
+            Some((_, current, _)) => *current != key,
             None => true,
         };
         if rotate {
             self.close_writer()?;
-            let path = self.out_dir.join(format!("ticks-{key}.parquet"));
+            // .partial do czasu zamknięcia — czytniki (glob *.parquet)
+            // widzą wyłącznie kompletne pliki z poprawnym footerem.
+            let path = self
+                .out_dir
+                .join(format!("ticks-{key}-{}.parquet.partial", self.session_id));
             info!("otwieram nowy plik: {}", path.display());
             let file = File::create(&path)?;
             let props = WriterProperties::builder()
@@ -120,7 +132,7 @@ impl TickSink {
                 ]))
                 .build();
             let writer = ArrowWriter::try_new(file, self.schema.clone(), Some(props))?;
-            self.writer = Some((writer, key));
+            self.writer = Some((writer, key, path));
         }
 
         let n = self.buffer.len();
@@ -167,7 +179,7 @@ impl TickSink {
                 Arc::new(src.finish()),
             ],
         )?;
-        if let Some((writer, _)) = &mut self.writer {
+        if let Some((writer, _, _)) = &mut self.writer {
             writer.write(&batch)?;
             writer.flush()?;
         }
@@ -176,9 +188,11 @@ impl TickSink {
     }
 
     fn close_writer(&mut self) -> Result<()> {
-        if let Some((writer, key)) = self.writer.take() {
+        if let Some((writer, key, path)) = self.writer.take() {
             writer.close()?;
-            info!("zamknięto plik godziny {key}");
+            let final_path = path.with_extension(""); // zdejmuje ".partial"
+            std::fs::rename(&path, &final_path)?;
+            info!("zamknięto plik godziny {key}: {}", final_path.display());
         }
         Ok(())
     }
