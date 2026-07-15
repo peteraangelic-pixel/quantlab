@@ -42,6 +42,11 @@ Cechy z ticków (mikrostruktura: imbalance, tempo ticków, zmiany spreadu,
 korelacje międzyrynkowe w oknach), LightGBM, walidacja walk-forward,
 deflated Sharpe. Empiryczny ranking instrumentów (koszt vs zmienność).
 **Wyjście:** raport: czy istnieje JAKIKOLWIEK sygnał po kosztach i gdzie.
+Pipeline gotowy 2026-07-15 (features.py, walkforward.py, baseline_lgbm.py,
+rejestr research/experiments.jsonl); pierwszy przebieg na 20 h danych:
+IC ~0 (szum) — werdykt dopiero po >=2 tygodniach nagrań i na wielu
+instrumentach. Model konta (margin, sizing, bankructwo) — do backtestera
+przy risk managerze (Etap 5).
 
 ## Etap 3 — Warstwa kontekstu (LLM + kalendarz)
 Ingest kalendarza ekonomicznego (czas publikacji znany z góry) + lokalny
