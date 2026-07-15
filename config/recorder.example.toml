@@ -1,17 +1,36 @@
-# Skopiuj do config/recorder.toml i uzupełnij danymi z https://openapi.ctrader.com
-# (zakładka Applications → utwórz aplikację → Credentials; token przez OAuth playground).
-# config/recorder.toml jest w .gitignore — sekrety nie trafią do repo.
+# Skopiuj do config/recorder.toml (gitignored — sekrety nie trafią do repo).
+#
+# Dwa źródła danych:
+#  - "fix"     → działa OD RAZU: wystarczy hasło konta cTrader (demo).
+#                Dane z cTrader desktop: Settings → FIX API (price connection).
+#  - "openapi" → wymaga zatwierdzonej aplikacji na https://openapi.ctrader.com
+#                (client_id/secret + access_token przez OAuth).
+#
+# Uwaga TOML: wszystkie pola płaskie muszą być NAD sekcją [fix].
 
-host = "demo.ctraderapi.com"
-port = 5035
-
-client_id = "TWOJ_CLIENT_ID"
-client_secret = "TWOJ_CLIENT_SECRET"
-access_token = "TWOJ_ACCESS_TOKEN"
-ctid_trader_account_id = 0  # ID konta demo (liczba, nie login)
+source = "fix"
 
 # Nazwy symboli u Pepperstone (sprawdź dokładne nazwy w cTrader).
-symbols = ["XAUUSD", "EURUSD", "USDJPY", "US500", "NAS100", "XTIUSD", "BTCUSD"]
+symbols = ["XAUUSD", "EURUSD", "USDJPY", "XAGUSD", "US500", "NAS100", "GER40", "XTIUSD", "BTCUSD"]
 
 out_dir = "data/ticks"
 flush_rows = 5000
+
+# --- Open API (uzupełnij po zatwierdzeniu aplikacji KYC) ---
+host = "demo.ctraderapi.com"
+port = 5035
+client_id = "TWOJ_CLIENT_ID"
+client_secret = "TWOJ_CLIENT_SECRET"
+access_token = "TWOJ_ACCESS_TOKEN"
+ctid_trader_account_id = 0
+
+# --- FIX (sesja QUOTE — ceny) ---
+[fix]
+host = "demo-uk-eqx-01.p.c-trader.com"
+port = 5211                                 # QUOTE, SSL
+sender_comp_id = "demo.pepperstoneuk.4249985"
+username = "4249985"                        # numer konta
+password = ""                               # hasło do konta cTrader (demo)
+# Ręczne mapowanie, gdy SecurityList nie zwróci nazw (zrzut: data/ticks/fix_symbols.tsv):
+# [fix.symbol_ids]
+# XAUUSD = 41

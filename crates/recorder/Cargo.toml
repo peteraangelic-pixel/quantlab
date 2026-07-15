@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 ctrader = { path = "../ctrader" }
+fix = { path = "../fix" }
 anyhow.workspace = true
 tokio.workspace = true
 tracing.workspace = true

@@ -26,10 +26,13 @@ data/             surowe ticki (gitignored)
 
 ## Szybki start (Etap 0 — zbieranie danych)
 
-1. Załóż aplikację na <https://openapi.ctrader.com> (sekcja Applications),
-   uzyskaj `client_id`, `client_secret`, a przez OAuth — `access_token`
-   powiązany z kontem **demo** Pepperstone. Zanotuj `ctidTraderAccountId`.
-2. `copy config\recorder.example.toml config\recorder.toml` i uzupełnij pola.
+Najkrótsza droga: **FIX QUOTE** — nie wymaga zatwierdzenia aplikacji KYC.
+
+1. `copy config\recorder.example.toml config\recorder.toml`.
+2. W cTrader desktop: Settings → FIX API → *price connection* — przepisz
+   host i SenderCompID do sekcji `[fix]`, wpisz hasło konta demo.
+   (Alternatywa `source = "openapi"`: wymaga aplikacji zatwierdzonej na
+   <https://openapi.ctrader.com> i tokenu OAuth.)
 3. Build i start:
 
    ```powershell
@@ -47,6 +50,18 @@ data/             surowe ticki (gitignored)
 Recorder trzyma połączenie (heartbeat co 10 s), po `Ctrl+C` domyka plik.
 Ceny: kolumny `bid`/`ask` to float (raw/100000); `bid_raw`/`ask_raw` to
 oryginalne wartości uint64 — do obliczeń bez utraty precyzji.
+
+## GitHub / CI
+
+Repo: <https://github.com/peteraangelic-pixel/quantlab> (prywatne).
+
+- `ci.yml` — build + testy Rust na każdy push/PR; artefakt `recorder` (Linux).
+- `backtest.yml` — szkielet równoległych backtestów (matrix per zestaw
+  parametrów); aktywny od Etapu 4, gdy powstanie backtester.
+
+Uwaga: sekrety brokera (`config/recorder.toml`) i dane (`data/`) są w
+`.gitignore` — nigdy nie trafiają na GitHub. Do CI potrzebującego dostępu
+do API używaj GitHub Secrets, nie plików w repo.
 
 ## Wymagania toolchain (Windows)
 
