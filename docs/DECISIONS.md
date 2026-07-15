@@ -79,6 +79,22 @@ uboższe metadane symboli; dlatego Open API pozostaje kanałem docelowym
 (historia, zlecenia z etykietami), a FIX odblokowuje Etap 0 od dziś.
 Sesja TRADE (port 5212) istnieje, ale wykonanie budujemy na Open API.
 
+## Python vs Rust w backteście (2026-07-15)
+
+Zmierzone: silnik Pythona robi ~2.4 mln ticków/s na rdzeniu (pętla to
+dict/float, bez ciężkiej pracy). Arena (100 agentów × dzień ticków) mieści
+się w sekundach — kryterium "szybciej niż realtime" bite o ~4 rzędy
+wielkości, więc port do Rusta NIE jest wąskim gardłem Etapów 1.5–3.
+Zasady:
+- cechy liczymy WEKTOROWO w polars (w środku Rust, wielordzeniowy) — pętla
+  per tick dostaje gotowy wiersz cech i zostaje tania;
+- równoległość agentów: multiprocessing (agenci niezależni; GIL bez
+  znaczenia między procesami);
+- port do Rust (rayon) planowo na Etap 4, gdy ewolucja zażąda 10^4–10^6
+  ewaluacji; wersja Pythonowa zostaje wtedy WYKONYWALNĄ SPECYFIKACJĄ —
+  port musi dawać identyczne wypełnienia na tych samych danych (testy
+  różnicowe), inaczej "zysk" strategii może być bugiem symulatora.
+
 ## Format danych (decyzje schematu)
 
 Zapisujemy surowe fakty, NIE pochodne: mid i spread są zawsze wyliczalne

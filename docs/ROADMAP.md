@@ -33,6 +33,9 @@ zwycięzców podlega protokołowi anty-overfitting (wyniki „na żywo w arenie"
 to wciąż tylko jedna próbka — nie zastępują walidacji walk-forward).
 **Wyjście:** arena odtwarza dzień ticków dla ≥ 100 agentów szybciej niż
 w czasie rzeczywistym, z deterministycznym wynikiem przy powtórce.
+Zrealizowane 2026-07-15: `research/quantlab_research/arena.py`
+(multiprocessing, determinizm i zgodność równoległy==sekwencyjny pod
+testami; benchmark na realnych tickach w opisie PR).
 
 ## Etap 2 — Baseline + wybór instrumentu
 Cechy z ticków (mikrostruktura: imbalance, tempo ticków, zmiany spreadu,
