@@ -161,6 +161,18 @@ def test_random_strategy_loses_exactly_costs():
     assert r.summary["net_pnl"] < 0
 
 
+def test_record_false_gives_identical_summary():
+    # Tani tryb masowych ewaluacji: summary identyczne, DataFrame'y puste.
+    ticks = [t(i, 100.00 + (i % 9) * 0.01, 100.02 + (i % 9) * 0.01) for i in range(3_000)]
+    ep = ExecParams(latency_ms=100, slippage=0.01)
+    strat = lambda: random_flipper(lots=1.0, flip_prob=0.05, seed=13)  # noqa: E731
+    full = run(ticks, strat(), SPEC, ep)
+    lean = run(ticks, strat(), SPEC, ep, record=False)
+    assert lean.summary == full.summary
+    assert len(lean.fills) == 0 and len(lean.equity) == 0
+    assert len(full.fills) == full.summary["n_fills"]
+
+
 def test_buy_and_hold_reproduces_price_move():
     # KRYTERIUM WYJŚCIA ETAPU 1: buy&hold = ruch ceny minus spread i prowizja.
     # Kupno @ask 100.02 (tick 1), force_close @bid 102 (ostatni tick):

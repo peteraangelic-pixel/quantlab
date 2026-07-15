@@ -78,6 +78,7 @@ def run(
     spec: InstrumentSpec,
     exec_params: ExecParams = ExecParams(),
     force_close: bool = True,
+    record: bool = True,
 ) -> Result:
     """Przebieg backtestu na strumieniu ticków JEDNEGO symbolu.
 
@@ -85,6 +86,9 @@ def run(
     z ticks.load_ticks().iter_rows(named=True) lub replay.replay()).
     Kolejność w każdym ticku: aktualizacja księgi → wykonanie zaległego
     zlecenia → wycena equity → decyzja strategii.
+
+    record=False pomija budowę DataFrame'ów fills/equity (summary liczone
+    strumieniowo, identyczne) — tani tryb do masowych ewaluacji (ewolucja).
     """
     cash = 0.0
     position = 0.0  # w lotach, ujemna = short
@@ -102,8 +106,17 @@ def run(
     eq_val: list[float] = []
     last_ts: int | None = None
 
+    # Agregaty summary liczone strumieniowo — identyczne przy record=False.
+    n_fills = 0
+    commission_total = 0.0
+    volume_lots = 0.0
+    spread_cost = 0.0
+    eq_last = 0.0
+    peak = -float("inf")
+    max_dd = 0.0
+
     def execute(ts: int, target: float) -> None:
-        nonlocal cash, position
+        nonlocal cash, position, n_fills, commission_total, volume_lots, spread_cost
         delta = target - position
         if delta == 0.0:
             return
@@ -112,18 +125,31 @@ def run(
         commission = abs(delta) * spec.commission_per_lot_side
         cash -= units * price + commission
         position = target
-        fills_ts.append(ts)
-        fills_lots.append(delta)
-        fills_price.append(price)
-        fills_commission.append(commission)
-        fills_half_spread.append((ask - bid) / 2.0)
+        n_fills += 1
+        commission_total += commission
+        volume_lots += abs(delta)
+        spread_cost += abs(delta) * spec.contract_size * (ask - bid) / 2.0
+        if record:
+            fills_ts.append(ts)
+            fills_lots.append(delta)
+            fills_price.append(price)
+            fills_commission.append(commission)
+            fills_half_spread.append((ask - bid) / 2.0)
 
-    def mark() -> float:
+    def mark(ts: int) -> float:
+        nonlocal eq_last, peak, max_dd
         if position > 0:
-            return cash + position * spec.contract_size * bid
-        if position < 0:
-            return cash + position * spec.contract_size * ask
-        return cash
+            eq_last = cash + position * spec.contract_size * bid
+        elif position < 0:
+            eq_last = cash + position * spec.contract_size * ask
+        else:
+            eq_last = cash
+        peak = max(peak, eq_last)
+        max_dd = max(max_dd, peak - eq_last)
+        if record:
+            eq_ts.append(ts)
+            eq_val.append(eq_last)
+        return eq_last
 
     for tick in ticks:
         ts = tick["recv_ts_ms"]
@@ -139,8 +165,7 @@ def run(
             execute(ts, pending[1])
             pending = None
 
-        eq_ts.append(ts)
-        eq_val.append(mark())
+        mark(ts)
 
         target = strategy(tick, position)
         if target is not None and target != position:
@@ -153,8 +178,7 @@ def run(
 
     if force_close and position != 0.0 and bid is not None and ask is not None:
         execute(last_ts, 0.0)
-        eq_ts.append(last_ts)
-        eq_val.append(mark())
+        mark(last_ts)
 
     fills = pl.DataFrame(
         {
@@ -177,23 +201,10 @@ def run(
         schema={"ts_ms": pl.Int64, "equity": pl.Float64},
     )
 
-    net_pnl = eq_val[-1] if eq_val else 0.0
-    commission_total = float(fills["commission"].sum()) if len(fills) else 0.0
-    volume_lots = float(fills["lots"].abs().sum()) if len(fills) else 0.0
     # Koszt spreadu = |wolumen| * połowa spreadu w chwili wypełnienia
     # (odchylenie ceny wypełnienia od mid), + zadany poślizg.
-    spread_cost = (
-        float((fills["lots"].abs() * fills["half_spread"]).sum()) * spec.contract_size
-        if len(fills)
-        else 0.0
-    )
+    net_pnl = eq_last
     slippage_cost = volume_lots * spec.contract_size * exec_params.slippage
-    peak = -float("inf")
-    max_dd = 0.0
-    for v in eq_val:
-        peak = max(peak, v)
-        max_dd = max(max_dd, peak - v)
-
     return Result(
         fills=fills,
         equity=equity,
@@ -203,7 +214,7 @@ def run(
             "spread_cost": spread_cost,
             "slippage_cost": slippage_cost,
             "gross_pnl": net_pnl + commission_total + spread_cost + slippage_cost,
-            "n_fills": len(fills),
+            "n_fills": n_fills,
             "volume_lots": volume_lots,
             "max_drawdown": max_dd,
         },
