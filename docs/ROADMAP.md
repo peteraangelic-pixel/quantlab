@@ -11,11 +11,17 @@ QUOTE (od razu) i/lub Open API (po zatwierdzeniu aplikacji KYC).
 **Wyjście:** ≥ 2 tygodnie ciągłych danych bez luk (poza weekendami),
 dashboard sanity-check w Pythonie (liczba ticków/h, spread w czasie).
 
-## Etap 1 — Uczciwy backtester (Python, potem port do Rust)
+## Etap 1 — Uczciwy backtester (Python, potem port do Rust) — GOTOWY (v1)
 Symulator na tickach: spread z danych (nie stały!), prowizja Pepperstone
 (7 USD/lot round-trip na Razor), model poślizgu i latencji (params z góry
 pesymistyczne). **Wyjście:** strategia losowa traci dokładnie koszty;
 strategia buy&hold odtwarza ruch ceny; testy jednostkowe księgowości PnL.
+Zrealizowane 2026-07-15: `research/quantlab_research/backtest.py`
+(+ strategies.py, validate_backtest.py, testy w research/tests). Kryteria
+zweryfikowane na syntetykach (13 testów) i na 80 tys. realnych ticków
+XAUUSD (buy&hold co do centa; losowa wiązka: net+koszty==gross co do centa).
+Otwarte na później: PnL w walucie konta dla par nie-USD (USDJPY), swapy
+overnight (nieistotne przy scalpingu), kalibracja poślizgu z Etapu 6.
 
 ## Etap 1.5 — Virtual Trading Arena
 Środowisko, w którym N agentów (docelowo setki) dostaje identyczny strumień
