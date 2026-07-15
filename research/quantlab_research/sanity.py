@@ -36,6 +36,17 @@ CLOCK_WARN_MS = 500.0
 # Tempo dryfu (ms/h) powyżej tego to ostrzeżenie — zegar bez podtrzymania.
 CLOCK_DRIFT_WARN_MS_PER_H = 30.0
 
+# Symbol "zamrożony": ostatni tick starszy niż to (s) względem końca zbioru,
+# gdy inne symbole wciąż płyną. Próg 4 h jest powyżej normalnych przerw
+# dziennych (złoto/metale mają ~1 h przerwy o 21:00 UTC), a poniżej martwego
+# symbolu jak XTIUSD (~23 h). UWAGA: uruchomiony przez weekend oflaguje
+# legalnie zamknięte FX/metale/indeksy (crypto trzyma koniec zbioru świeży) —
+# ścisłe rozróżnienie wymaga kalendarza sesji (przyszła praca). Detektor
+# ubogich (poniżej) łapie martwe symbole niezależnie od czasu.
+STALE_WARN_S = 14400.0
+# Symbol z liczbą ticków poniżej tej frakcji mediany = prawie brak danych.
+SPARSE_FRACTION = 0.01
+
 
 @dataclass
 class Issue:
@@ -141,7 +152,15 @@ def clock_drift_ms_per_hour(clock: pl.DataFrame) -> float | None:
 def find_issues(coverage: pl.DataFrame, clock: pl.DataFrame) -> list[Issue]:
     """Zbiera ostrzeżenia/błędy z raportów pokrycia i zegara."""
     issues: list[Issue] = []
-    for row in coverage.iter_rows(named=True):
+    rows = list(coverage.iter_rows(named=True))
+    # Koniec zbioru i mediana aktywności — odniesienia dla wykrycia symboli
+    # zamrożonych (ostatni tick daleko w tyle) i ubogich (znikoma liczba ticków).
+    data_end = max((r["last_ts"] for r in rows), default=None)
+    n_ticks_sorted = sorted(r["n_ticks"] for r in rows)
+    median_ticks = (
+        n_ticks_sorted[len(n_ticks_sorted) // 2] if n_ticks_sorted else 0
+    )
+    for row in rows:
         sym = row["symbol"]
         # Luka między GAP_WARN a WEEKEND_GAP to podejrzana dziura w danych;
         # dłuższa to spodziewane zamknięcie rynku — nie flagujemy.
@@ -155,9 +174,43 @@ def find_issues(coverage: pl.DataFrame, clock: pl.DataFrame) -> list[Issue]:
                     "przy otwartym rynku — możliwe utracone ticki",
                 )
             )
-        if row["spread_median"] is not None and row["spread_median"] <= 0:
+        sm = row["spread_median"]
+        if sm is not None and sm < 0:
             issues.append(
-                Issue("error", sym, "mediana spreadu <= 0 — zła cena surowa")
+                Issue("error", sym, "mediana spreadu < 0 — skrzyżowana książka (ask<bid)")
+            )
+        elif sm is not None and sm == 0:
+            issues.append(
+                Issue(
+                    "warn",
+                    sym,
+                    "mediana spreadu = 0 (zablokowana książka, feed demo?) — "
+                    "nie licz kosztów z surowego spreadu tego symbolu",
+                )
+            )
+        # Zamrożony: ostatni tick długo przed końcem zbioru, gdy inne symbole
+        # płyną (np. XTIUSD — demo nie streamuje ropy: 1 snapshot i cisza).
+        if data_end is not None:
+            stale_s = (data_end - row["last_ts"]) / 1000.0
+            if stale_s > STALE_WARN_S:
+                issues.append(
+                    Issue(
+                        "warn",
+                        sym,
+                        f"zamrożony — ostatni tick {stale_s / 3600:.1f} h przed "
+                        "końcem zbioru; sprawdź subskrypcję/nazwę symbolu u brokera",
+                    )
+                )
+        # Ubogi: znikoma liczba ticków względem mediany (symbol praktycznie
+        # bez danych, choć zasubskrybowany).
+        if median_ticks > 0 and row["n_ticks"] < SPARSE_FRACTION * median_ticks:
+            issues.append(
+                Issue(
+                    "warn",
+                    sym,
+                    f"prawie brak danych: {row['n_ticks']} ticków "
+                    f"(mediana {median_ticks}) — symbol nie streamuje?",
+                )
             )
 
     offset_now = clock["offset_ms"].to_list()[-1] if len(clock) else None
