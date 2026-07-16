@@ -236,3 +236,11 @@ Ollama; `coach.openai_compat_client`). **LLM nigdy nie dotyka decyzji.**
   **Nie licz kosztów EURUSD z surowego spreadu tego feedu.**
 - Feed wysyła pełny top-of-book w każdej wiadomości (0% wierszy
   jednostronnych u 6 płynących symboli) → recorder nie potrzebuje książki.
+- **Spread demo NIE nadaje się do kalibracji kosztów eventowych**
+  (2026-07-16, `vol_windows` na ~2 dniach ticków): w oknach zmienności
+  spread jest NIŻSZY niż poza nimi (ratio 0.42–1.00) — syntetyczny pricing
+  rozszerza spread nocą (płynność), nie przy publikacjach; tempo ticków
+  w oknach rośnie (1.2–1.5×). Okna z Eksp. 7 pozostają kalendarzem
+  ZMIENNOŚCI (zweryfikowane na realnych H1); model kosztów per okno —
+  z profilu godzinowego (`vol_windows.spread_profile`), rekalibracja
+  dopiero na koncie realnym.

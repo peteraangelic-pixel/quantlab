@@ -112,6 +112,8 @@ def build_dataset(
 ) -> pl.DataFrame:
     """Ticki → gotowy zbiór (cechy + etykiety), bez wierszy z nullami
     z rozgrzewki okien i z końcówki horyzontu."""
-    bars = make_bars(ticks.filter(pl.col("symbol") == symbol), every)
+    from quantlab_research.vol_windows import add_vol_window_feature
+
+    bars = add_vol_window_feature(make_bars(ticks.filter(pl.col("symbol") == symbol), every))
     df = add_label(add_features(bars, windows), horizon)
     return df.drop_nulls()
