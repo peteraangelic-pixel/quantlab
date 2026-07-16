@@ -1,9 +1,13 @@
 # Decyzje architektoniczne i ocena metod
 
-Stan: 2026-07-14. Ten dokument tłumaczy, co wchodzi do projektu, co później,
+Stan: 2026-07-16. Ten dokument tłumaczy, co wchodzi do projektu, co później,
 a co odrzucamy — i dlaczego. Kolejność ma znaczenie: metody „później" mają
 sens dopiero, gdy istnieje baseline i uczciwa walidacja, inaczej nie da się
 stwierdzić, czy cokolwiek wnoszą.
+
+**Zanim zaproponujesz nową metodę — przeczytaj „Werdykty empiryczne" na
+końcu.** Kilka atrakcyjnych pomysłów zostało już obalonych LICZBAMI na
+własnych danych; wracanie do nich bez nowego źródła sygnału to strata czasu.
 
 ## Teraz (fundament)
 
@@ -131,4 +135,104 @@ do cech reżimowych). Kalendarz ekonomiczny: osobny ingest (Etap 3).
 Nie przesądzamy XAUUSD. Pierwsze badanie na własnych danych (Etap 2):
 empiryczny ranking instrumentów po (zmienność / koszt round-trip),
 stabilności spreadu i autokorelacjach krótkoterminowych. Decyzję podejmuje
-tabela z liczbami, nie przekonanie.
+tabela z liczbami, nie przekonanie. Zmienność annualizowana (H1, 2015–2026,
+`multi_history.summary()`): BTCUSD 57.7% > XTIUSD 48.9% > NAS100 23.1% >
+US500 18.8% > USDJPY 8.9% > EURUSD 8.0%. Brakujący wymiar (koszt RT) —
+z własnych nagrań, nie z historii.
+
+---
+
+# Werdykty empiryczne (co JUŻ sprawdziliśmy na własnych danych)
+
+Ta sekcja istnieje, żeby nie testować po raz siódmy tego samego. Każdy wpis
+ma liczby i kod. **Nie wracamy do obalonych pomysłów bez NOWEGO ŹRÓDŁA
+SYGNAŁU** — żadna optymalizacja nie wyprodukuje informacji, której w danych
+nie ma.
+
+## ⛔ „AI/LLM-trener nadzorujący i poprawiający boty" — OBALONE (2026-07-16)
+
+Hipoteza: boty przegrywają, bo są sztywne; nadzorca widzący ich błędy („za
+szybko wyszedł") i iteracyjnie wprowadzający poprawki da lepsze wyniki.
+
+Dwa NIEZALEŻNE eksperymenty, różne dane i metody, ta sama sygnatura:
+
+1. `research/quantlab_research/coach.py` + `run_coach_experiment.py` (XAUUSD
+   H1 2004–2026, 24 agentów × 3 rundy, walk-forward, trener widzi tylko IS):
+   heuristic OOS Sharpe/d **0.035** > brak trenera 0.027 > trener losowy
+   0.015 — trener BIJE obie kontrole, **ale DSR = 0.00** po odpokutowaniu
+   96 obejrzanych konfiguracji. Poprawa nieodróżnialna od strojenia.
+2. `arena/WYNIKI_AI_TRENER.md` (XAUUSD 2022–2026): **„trener idealny"
+   (hill-climbing) = matematyczna GÓRNA GRANICA każdego LLM-trenera**
+   (żaden model nie poprawi bota lepiej niż wyszukiwanie zawsze wybierające
+   najlepszą poprawkę). Wynik: **+$551 TRAIN → −$2200 OOS**, czyli **4×
+   gorzej** niż trener prostszy (−$553). Im lepsza optymalizacja przeszłości,
+   tym doskonalsze przeuczenie. **Na czystym szumie trener „poprawił" boty
+   NAJLEPIEJ ze wszystkich (+$632)** — mimo że nie ma się tam czego nauczyć.
+
+**Wniosek:** rosnąca krzywa poprawek NIE jest dowodem uczenia się rynku.
+Problem nie leży w sztywności botów ani w inteligencji nadzorcy — na tym
+horyzoncie w danych nie ma sygnału, a im sprawniej system „się uczy", tym
+szybciej zapamiętuje szum. LLM robiłby tę samą pętlę, tylko wolniej,
+niedeterministycznie i z halucynacjami.
+
+## ⛔ Ranking areny / best-of-N jako selekcja — OBALONE
+
+150 tys. losowych agentów: korelacja rang IS↔OOS **+0.047 ≈ 0**; top-20
+z 5000 na 22 latach OOS: 16/20 na minusie, mediana −89k USD. Najlepszy
+z 150k (+11k) ledwo bije najlepszego z 5k (+10.8k) — saturacja √ln N, czysta
+statystyka ekstremów. `run_dsr_demo.py` pokazuje to ilościowo: surowy Sharpe
+najlepszego rośnie z N (0.16 → 0.29), próg SR* rośnie razem z nim, DSR
+zostaje ~0.5. **Selekcja wyłącznie przez walk-forward + deflated Sharpe.**
+
+## ⛔ Makro jako sygnał PROGNOSTYCZNY — OBALONE (`crossmarket.py`)
+
+Złoto vs FRED (2004–2026, ~5600 dni): korelacje **WSPÓŁBIEŻNE** silne i
+zgodne z teorią (DXY −0.33, TIPS 10Y −0.24, 2Y/10Y ~−0.19, breakeven +0.06),
+ale **lead-lag przy lag ≥ 1 ≈ 0** (0.02–0.05) i **zmienia znak** między
+reżimem pre- i post-2022. Granger: kilka niskich p (VIX→złoto 0.002), ale
+przy 30 testach to szum wielokrotnych porównań. **Makro = cechy reżimowe/
+kontekstowe, nie sygnały prognostyczne.**
+
+## ✅ Kalendarz makro jako METRONOM ZMIENNOŚCI — POTWIERDZONE, najmocniejsze
+
+`arena/WYNIKI_OKNA_RUCHOW.md` (Eksp. 7, 7 symboli, H1, ostatni rok). Duży
+ruch = |log-ret H1| > 4× rolling σ(168h). Okno makro USA **12–15 UTC**
+(baza losowa 16.7%) skupia duże ruchy **2–3× ponad losowość u WSZYSTKICH
+7 symboli**: NASDAQ 55.7%, EURUSD 45.8%, XAUUSD 44.2%, SP500 42.9%,
+BTCUSD 40.3%, USDJPY 34.9%, WTI 30.4%.
+
+Każdy rynek ma też WŁASNY drugi metronom: jen 07:00 UTC (Tokio/BoJ), ropa
+niedzielne otwarcie 22:00 (8/10 ruchów w niedzielę — OPEC+ decyduje
+w weekendy), BTC 01:00–02:00 (Azja). BTC mimo rynku 24/7 ma tylko 10/67
+dużych ruchów w weekend — era ETF zsynchronizowała krypto z kalendarzem USA.
+
+**„Czas zmienności jest przewidywalny, kierunek NIE."** To jedyna
+niepodważalna regularność całej serii i wszystkie te okna to KALENDARZE
+(czas znany ex ante), nie sygnały kierunkowe. Zastosowania: (a) forced-flat
+/ kary eventowe per instrument wg jego własnych okien; (b) blackout-maski
+i model kosztów zależny od okna (spread w oknach eksploduje) — spina się
+z `events.py:blackout_mask`; (c) research post-event driftu per rynek.
+
+## ✅ LLM w warstwie 3 (offline) — DOZWOLONE i zbudowane
+
+`textfeatures.py`: komunikaty FOMC/CPI → `stance`/`surprise`/`uncertainty`,
+offline, PRZED walidacją. Twarda kontrola bazowa: `KeywordExtractor`
+(deterministyczny słownik), którą LLM musi pobić OOS, żeby uzasadnić koszt.
+`LLMExtractor` wymusza JSON, przycina zakresy, na złą odpowiedź zwraca None
+(zero cichych zmyśleń). Backend: endpoint OpenAI-compatible (LM Studio/
+Ollama; `coach.openai_compat_client`). **LLM nigdy nie dotyka decyzji.**
+
+## Zegar i jakość feedu (2026-07-16)
+
+- RTC maszyny dryfuje **~90 ms/h (−2.15 s/dobę)** liniowo. Jednorazowy
+  resync NIE wystarcza. Naprawione trwale: `ops/enable-time-sync.ps1`
+  (w32time Automatic, poll 900 s) → offset ~14 ms. `recv_ts − event_ts`
+  w danych sprzed 2026-07-16 odzwierciedla dryf, nie latencję.
+- **XTIUSD** (id 99) na demo FIX: 1 snapshot i cisza — feed nie streamuje
+  tego wariantu ropy; to wybór symbolu, nie bug (procedura swapu:
+  `ops/README.md` §4). Historia WTI jest OK (Dukascopy `lightcmdusd`).
+- **EURUSD** na demo: ~70% ticków bid==ask — natywna 5-cyfrowa skala
+  cTradera (PRICE_SCALE=1e5, bez utraty precyzji), syntetyczny pricing demo.
+  **Nie licz kosztów EURUSD z surowego spreadu tego feedu.**
+- Feed wysyła pełny top-of-book w każdej wiadomości (0% wierszy
+  jednostronnych u 6 płynących symboli) → recorder nie potrzebuje książki.

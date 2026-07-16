@@ -101,13 +101,25 @@ python -m quantlab_research.sanity data/ticks
 ```
 
 Raportuje per symbol: liczbę ticków, spread (mediana/p95), największą lukę,
-liczbę pełnych godzin; oraz zdrowie zegara. Kod wyjścia: `0` czysto,
-`1` ostrzeżenia, `2` błąd (np. niedodatni spread). Nadaje się do bramki.
+liczbę pełnych godzin; oraz zdrowie zegara (offset per godzina + tempo
+dryfu). Kod wyjścia: `0` czysto, `1` ostrzeżenia, `2` błąd — nadaje się
+do bramki w cronie.
 
-Znane sygnały do pilnowania (stan 2026‑07‑15):
+Detektory i ich progi:
 
-Sanity wykrywa je automatycznie (detektory „zamrożony" i „prawie brak
-danych"; zerowy spread jako ostrzeżenie, skrzyżowana książka jako błąd).
+- **luka** > 30 s przy otwartym rynku (przerwy > 1 h traktujemy jako
+  spodziewane zamknięcie — nie flagujemy),
+- **zamrożony symbol** — ostatni tick > 4 h przed końcem zbioru. Próg jest
+  powyżej dziennej przerwy metali (złoto stoi ~1 h od 21:00 UTC), a poniżej
+  martwego symbolu (XTIUSD ~23 h). Uwaga: uruchomiony przez weekend oflaguje
+  legalnie zamknięte FX/metale/indeksy (crypto trzyma koniec zbioru świeży).
+- **prawie brak danych** — < 1% mediany ticków (odporne na przerwy),
+- **spread**: zerowy → ostrzeżenie (zablokowana książka, feed demo),
+  ujemny → błąd (skrzyżowana książka, ask < bid),
+- **zegar**: |offset| > 500 ms lub dryf > 30 ms/h → ostrzeżenie.
+
+Znane sygnały tego demo-feedu (XTIUSD zamrożony, EURUSD zerowe spready) są
+zdiagnozowane w §4 — sanity wykrywa je automatycznie.
 
 ---
 
