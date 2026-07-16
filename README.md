@@ -18,10 +18,18 @@ Plan etapów: [docs/ROADMAP.md](docs/ROADMAP.md).
 ```
 proto/            definicje protobuf cTrader Open API (Spotware, Apache-2.0)
 crates/ctrader    biblioteka: TLS, framing, autoryzacja, subskrypcja spotów
+crates/fix        klient FIX (sesja QUOTE) — działa bez KYC
 crates/recorder   binarka: nagrywa ticki wybranych symboli do Parquet (rotacja co godzinę)
 config/           recorder.example.toml → skopiuj jako recorder.toml (gitignored)
-research/         środowisko Python (polars, lightgbm, …)
-data/             surowe ticki (gitignored)
+ops/              autostart recordera + synchronizacja NTP + procedury (README)
+docs/             DECISIONS.md (decyzje + WERDYKTY empiryczne), ROADMAP.md
+research/         środowisko Python (polars, pandas, lightgbm, statsmodels, …)
+  quantlab_research/  backtest, arena, features, sanity, crossmarket, events,
+                      textfeatures, deflated_sharpe, reselection, coach, …
+  tests/              pytest (>100 testów)
+  data_cache/         snapshoty FRED (zacommitowane — powtarzalność offline)
+  data/events/        daty FOMC/CPI; data/history/ — H1 6 symboli 2015–2026
+data/             surowe ticki z recordera (gitignored)
 ```
 
 ## Szybki start (Etap 0 — zbieranie danych)
@@ -47,17 +55,34 @@ Najkrótsza droga: **FIX QUOTE** — nie wymaga zatwierdzenia aplikacji KYC.
    df = pl.read_parquet("data/ticks/*.parquet")
    ```
 
-Recorder trzyma połączenie (heartbeat co 10 s), po `Ctrl+C` domyka plik.
+Recorder trzyma połączenie (heartbeat co 25 s), po `Ctrl+C` domyka plik.
 Ceny: kolumny `bid`/`ask` to float (raw/100000); `bid_raw`/`ask_raw` to
 oryginalne wartości uint64 — do obliczeń bez utraty precyzji.
+
+5. Kontrola jakości danych (uruchamiaj po sesji nagrywania):
+
+   ```
+   python -m quantlab_research.sanity data/ticks
+   ```
+
+Produkcyjnie recorder nie powinien być procesem odpalanym ręcznie — patrz
+[ops/README.md](ops/README.md): autostart po restarcie/awarii (Harmonogram
+zadań) i trwała synchronizacja zegara (dryf ~90 ms/h psuje `event_ts`).
 
 ## GitHub / CI
 
 Repo: <https://github.com/peteraangelic-pixel/quantlab> (prywatne).
 
-- `ci.yml` — build + testy Rust na każdy push/PR; artefakt `recorder` (Linux).
+- `ci.yml` — dwa joby na każdy push/PR: `rust` (build + `cargo test`, artefakt
+  `recorder` na Linuksa) i `python` (`pip install -e ./research[dev]` +
+  `pytest research/tests`).
 - `backtest.yml` — szkielet równoległych backtestów (matrix per zestaw
-  parametrów); aktywny od Etapu 4, gdy powstanie backtester.
+  parametrów); nieaktywny — do wykorzystania przy masowych ewaluacjach
+  (Etap 4). Backtester istnieje od Etapu 1 (`research/quantlab_research/`).
+
+Uruchamianie testów lokalnie: **z katalogu repo**, po `pip install -e
+"./research[dev]"`. Bez editable install `pytest research/tests` wysypie się
+na `ModuleNotFoundError: quantlab_research` — to artefakt ścieżek, nie bug.
 
 Uwaga: sekrety brokera (`config/recorder.toml`) i dane (`data/`) są w
 `.gitignore` — nigdy nie trafiają na GitHub. Do CI potrzebującego dostępu
