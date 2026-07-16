@@ -1,0 +1,10 @@
+﻿Dukascopy H1 bid CSV download manifest
+Generated: 2026-07-16 09:41:27 +02:00
+Requested end date: 2026-07-15; final timestamp expected: 2026-07-14 23:00 UTC
+
+btcusd_h1_bid_20180101_20260715.csv | bytes=3403817 | data_rows=74808 | first_utc=2018-01-01 00:00 | last_utc=2026-07-14 23:00 | repeated_headers=0 | duplicate_ts=0 | backward_steps=0 | non_hourly_steps=0
+eurusd_h1_bid_20150101_20260715.csv | bytes=4704291 | data_rows=101112 | first_utc=2015-01-01 00:00 | last_utc=2026-07-14 23:00 | repeated_headers=0 | duplicate_ts=0 | backward_steps=0 | non_hourly_steps=0
+lightcmdusd_h1_bid_20150101_20260715.csv | bytes=4291001 | data_rows=101112 | first_utc=2015-01-01 00:00 | last_utc=2026-07-14 23:00 | repeated_headers=0 | duplicate_ts=0 | backward_steps=0 | non_hourly_steps=0
+usa500idxusd_h1_bid_20150101_20260715.csv | bytes=5059775 | data_rows=101112 | first_utc=2015-01-01 00:00 | last_utc=2026-07-14 23:00 | repeated_headers=0 | duplicate_ts=0 | backward_steps=0 | non_hourly_steps=0
+usatechidxusd_h1_bid_20150101_20260715.csv | bytes=5257501 | data_rows=101112 | first_utc=2015-01-01 00:00 | last_utc=2026-07-14 23:00 | repeated_headers=0 | duplicate_ts=0 | backward_steps=0 | non_hourly_steps=0
+usdjpy_h1_bid_20150101_20260715.csv | bytes=4708073 | data_rows=101112 | first_utc=2015-01-01 00:00 | last_utc=2026-07-14 23:00 | repeated_headers=0 | duplicate_ts=0 | backward_steps=0 | non_hourly_steps=0
