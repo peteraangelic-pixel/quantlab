@@ -106,7 +106,47 @@ liczbę pełnych godzin; oraz zdrowie zegara. Kod wyjścia: `0` czysto,
 
 Znane sygnały do pilnowania (stan 2026‑07‑15):
 
-- **XTIUSD** potrafi zamrzeć na 1 ticku — subskrypcja FIX nie streamuje
-  ropy; do zbadania nazwa symbolu / kanał u brokera.
-- **EURUSD** na demo‑feedzie ma ~70% ticków z zerowym spreadem (bid==ask);
-  nie licz kosztów EURUSD z surowego spreadu tego feedu.
+Sanity wykrywa je automatycznie (detektory „zamrożony" i „prawie brak
+danych"; zerowy spread jako ostrzeżenie, skrzyżowana książka jako błąd).
+
+---
+
+## 4. Diagnoza feedu FIX (2026‑07‑16)
+
+Śledztwo nad dwoma sygnałami z sanity. **Wniosek: żaden nie jest bugiem
+recordera** — feed jest zapisywany wiernie.
+
+### XTIUSD zamrożony (1 tick w 23 h)
+
+Symbol `XTIUSD` (id 99) jest poprawnie zsubskrybowany i dostał jeden
+snapshot W na starcie sesji (seq=9, 71.61/71.66), po czym demo‑feed nie
+przysłał ani jednego incrementala X. To **wybór symbolu**, nie błąd:
+demo QUOTE po prostu nie streamuje tego wariantu ropy.
+
+W `data/ticks/fix_symbols.tsv` jest wiele wariantów ropy — kandydaci do
+swapu: `SpotCrude` (250), `Crude-F` (2550), `WTOIL-PERP` (7317).
+
+**Procedura swapu (bez ryzyka dla działającej sesji):** druga sesja QUOTE
+mogłaby rozłączyć recordera, więc NIE próbkujemy na żywo. Zamiast tego przy
+najbliższym restarcie dopisz kandydatów obok XTIUSD w `config/recorder.toml`:
+
+```toml
+symbols = ["XAUUSD", "EURUSD", "USDJPY", "US500", "NAS100", "BTCUSD",
+           "XTIUSD", "SpotCrude", "Crude-F", "WTOIL-PERP"]
+```
+
+Po godzinie nagrywania `python -m quantlab_research.sanity data/ticks` pokaże,
+który wariant faktycznie płynie (nie jest „zamrożony"/„ubogi"). Zostaw ten
+jeden, usuń resztę. (Restart wykonuje zadanie `QuantlabRecorder` po reboocie
+albo `Start-ScheduledTask` po zatrzymaniu ręcznej instancji.)
+
+### EURUSD zerowy spread (~70% ticków bid==ask)
+
+Każdy tick EURUSD ma OBIE strony (0 nulli); raw ceny to np. 114672/114673 —
+spread oscyluje między 0 a 1 punktem (0.00001). To **natywna skala cenowa
+cTradera** (PRICE_SCALE = 100000 = 10⁵ = dokładnie 5 miejsc), więc recorder
+nie traci precyzji. Zerowe spready to syntetyczny pricing demo. Na koncie
+realnym znikną. Do tego czasu: **nie licz kosztów EURUSD z surowego spreadu**
+(sanity ostrzega). Weryfikacja przy okazji: feed wysyła pełny top‑of‑book
+(bid+ask) w każdej wiadomości — 0% wierszy jednostronnych u wszystkich
+6 płynących symboli, więc recorder nie potrzebuje utrzymywać książki.

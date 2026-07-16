@@ -115,6 +115,43 @@ def test_dryf_wyzwala_ostrzezenie_zegara():
     assert any(i.scope == "clock" and "dryf" in i.message for i in issues)
 
 
+def test_symbol_zamrozony_flagowany():
+    # XAUUSD płynie przez 6 h; XTIUSD ma 1 tick na starcie i milczy (>4 h stale).
+    rows = []
+    for h in range(6):
+        for k in range(50):
+            rows.append(
+                {"recv_ts_ms": h * H + k * 1000, "symbol": "XAUUSD"}
+            )
+    rows.append({"recv_ts_ms": 0, "symbol": "XTIUSD"})
+    df = _ticks(rows)
+    issues = find_issues(coverage_report(df), clock_report(df))
+    assert any(i.scope == "XTIUSD" and "zamrożony" in i.message for i in issues)
+    assert not any(i.scope == "XAUUSD" and "zamrożony" in i.message for i in issues)
+
+
+def test_dzienna_przerwa_zlota_nie_jest_zamrozeniem():
+    # XAUUSD kończy 1 h przed resztą (dzienna przerwa metali) — NIE flagujemy.
+    rows = []
+    for h in range(3):
+        for k in range(50):
+            rows.append({"recv_ts_ms": h * H + k * 1000, "symbol": "EURUSD"})
+    # XAUUSD urywa się godzinę przed końcem EURUSD
+    for k in range(50):
+        rows.append({"recv_ts_ms": 1 * H + k * 1000, "symbol": "XAUUSD"})
+    df = _ticks(rows)
+    issues = find_issues(coverage_report(df), clock_report(df))
+    assert not any(i.scope == "XAUUSD" and "zamrożony" in i.message for i in issues)
+
+
+def test_symbol_ubogi_flagowany():
+    rows = [{"recv_ts_ms": k * 1000, "symbol": "XAUUSD"} for k in range(300)]
+    rows.append({"recv_ts_ms": 1000, "symbol": "XTIUSD"})  # 1 vs 300
+    df = _ticks(rows)
+    issues = find_issues(coverage_report(df), clock_report(df))
+    assert any(i.scope == "XTIUSD" and "brak danych" in i.message for i in issues)
+
+
 def test_load_ticks_brak_plikow(tmp_path):
     import pytest
 
