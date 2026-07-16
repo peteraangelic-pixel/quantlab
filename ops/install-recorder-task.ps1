@@ -73,8 +73,12 @@ $settings = New-ScheduledTaskSettingsSet `
     -DontStopIfGoingOnBatteries `
     -StartWhenAvailable
 
-# Konto biezacego uzytkownika, najwyzsze dostepne uprawnienia.
-$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
+# Konto biezacego uzytkownika, najwyzsze uprawnienia.
+# LogonType S4U (nie Interactive!): proces dziala W TLE, BEZ okna konsoli
+# i bez ikony na pasku zadan. Interactive pokazuje konsole recordera, ktora
+# latwo zamknac przypadkiem — a to zabija nagrywanie i gubi biezacy .partial.
+# S4U dziala tez, gdy user nie jest zalogowany.
+$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Highest
 
 if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
     Write-Host "Zadanie istnieje - nadpisuje." -ForegroundColor Yellow
