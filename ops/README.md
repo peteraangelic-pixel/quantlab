@@ -66,10 +66,46 @@ mieszanką latencji sieci i zegara brokera.
 `install-recorder-task.ps1` rejestruje zadanie **QuantlabRecorder**:
 
 - start przy uruchomieniu systemu (trigger AtStartup),
-- restart po awarii (co 1 min, do 999 prób),
+- **wyzwalacz powtarzalny co 5 min** — wskrzesza recordera po KAŻDYM wyjściu,
+  z polityką `IgnoreNew` (nie dubluje procesu, gdy ten żyje),
+- restart po awarii (co 1 min, do 999 prób) — działa tylko przy kodzie ≠ 0,
 - katalog roboczy = katalog repo (żeby `config\recorder.toml` i `data\ticks`
   były we właściwym miejscu),
 - działa na koncie bieżącego użytkownika.
+
+### Incydent 2026-07-16: 15 h utraconych danych (dlaczego wyzwalacz co 5 min)
+
+O **00:14 UTC broker zerwał sesję FIX** (`os error 10054` — połączenie
+zamknięte przez zdalnego hosta; rutynowy reset). Recorder **nie ma logiki
+ponownego łączenia**: zalogował błąd, domknął plik i wyszedł **z kodem 0**.
+Nic go nie wskrzesiło przez 15 h.
+
+Dlaczego pierwotna konfiguracja nie pomogła — dwa niezależne powody:
+
+1. `-RestartCount` w Harmonogramie reaguje na **niepowodzenie** zadania.
+   Wyjście z kodem 0 to dla Harmonogramu **sukces** — restartu nie będzie.
+2. Jedyny wyzwalacz to był `AtStartup` — czekałby na reboot maszyny.
+
+Stąd wyzwalacz powtarzalny: łapie **dowolną** przyczynę wyjścia (kod 0 czy
+nie) w ≤ 5 min. Weryfikacja po wdrożeniu: po odpaleniu powtórzenia przy
+żywym procesie zadanie zwraca `LastTaskResult = 2147946720` (0x800710E0)
+i **nie** startuje drugiej instancji — dokładnie to, o co chodzi.
+
+**Właściwa naprawa jest wciąż DO ZROBIENIA:** pętla reconnect z backoffem
+w `crates/recorder/src/fix_source.rs` (dziś `"5"`/zerwane połączenie robi
+`break` z głównej pętli → proces kończy pracę). Wyzwalacz to siatka
+bezpieczeństwa, nie rozwiązanie: przy każdym zerwaniu tracimy do 5 min
+ticków i bieżący plik `.partial`.
+
+### Zasada: jeden właściciel procesu
+
+Zadanie ma być **jedynym** właścicielem recordera. Ręcznie uruchomiona
+instancja + zadanie = dwie sesje piszące do `data\ticks` (duplikaty).
+Przed `Start-ScheduledTask` zatrzymaj ręczne instancje.
+
+**Zatrzymuj łagodnie.** `Stop-Process -Force` to twardy kill: zostawia
+`.partial` bez stopki, a dane tej godziny **przepadają** (potwierdzone
+2026-07-16 — tak zgubiono 2 h ticków przy przekazywaniu własności zadaniu).
 
 ```powershell
 # PowerShell jako administrator, z katalogu repo:

@@ -2,14 +2,26 @@
 <#
 .SYNOPSIS
   Rejestruje zadanie Harmonogramu 'QuantlabRecorder': recorder startuje przy
-  uruchomieniu systemu i wstaje sam po awarii.
+  uruchomieniu systemu, a wyzwalacz powtarzalny wskrzesza go po KAZDYM wyjsciu.
 
 .DESCRIPTION
-  Katalog roboczy zadania = katalog repo (rodzic ops/), zeby config\recorder.toml
-  i data\ticks trafialy we wlasciwe miejsce. Zadanie dziala na koncie biezacego
-  uzytkownika. Restart co 1 min, do 999 prob.
+  Katalog roboczy zadania = katalog repo. Zadanie dziala na koncie biezacego
+  uzytkownika.
 
-  Uruchom w PowerShell jako administrator. Szczegoly i zarzadzanie: ops/README.md.
+  DLACZEGO WYZWALACZ CO 5 MIN, A NIE SAM RESTART-PO-AWARII (lekcja 2026-07-16):
+  broker rutynowo zrywa sesje FIX (os error 10054). Recorder nie ma logiki
+  ponownego laczenia - loguje blad, domyka plik i wychodzi z kodem 0. Dla
+  Harmonogramu kod 0 to SUKCES, wiec -RestartCount NIGDY by nie zadzialal,
+  a trigger AtStartup czeka na reboot. Efekt: 15 h utraconych danych.
+  Wyzwalacz powtarzalny + polityka IgnoreNew (nie startuj drugiej instancji,
+  gdy pierwsza zyje) wskrzesza recordera w <=5 min po dowolnym wyjsciu.
+
+  WAZNE: zadanie ma byc JEDYNYM wlascicielem procesu. Zatrzymaj recznie
+  uruchomione instancje przed startem, inaczej beda dwie sesje pisac do
+  data\ticks (duplikaty tickow).
+
+  Wlasciwa naprawa (reconnect w recorderze) - osobne zadanie, patrz ops/README.
+  Uruchom w PowerShell jako administrator. Szczegoly: ops/README.md.
 #>
 
 param(
@@ -39,30 +51,46 @@ if (-not (Test-Path $config)) {
 }
 
 $action = New-ScheduledTaskAction -Execute $exe -Argument "`"$config`"" -WorkingDirectory $repoRoot
-$trigger = New-ScheduledTaskTrigger -AtStartup
 
-# Restart po awarii; brak limitu czasu wykonania (proces dlugozyjacy);
-# uruchom nawet na zasilaniu bateryjnym.
+# Dwa wyzwalacze:
+#  1. AtStartup - po restarcie maszyny.
+#  2. Powtarzalny co 5 min bez konca - wskrzesza recordera po KAZDYM wyjsciu
+#     (takze z kodem 0, np. po zerwaniu sesji FIX przez brokera). Gdy proces
+#     zyje, polityka IgnoreNew (nizej) sprawia, ze zadanie sie nie dubluje.
+$tBoot = New-ScheduledTaskTrigger -AtStartup
+$tRepeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
+    -RepetitionInterval (New-TimeSpan -Minutes 5)
+$triggers = @($tBoot, $tRepeat)
+
+# Restart po awarii (dziala tylko przy kodzie != 0 - stad wyzwalacz wyzej);
+# brak limitu czasu wykonania (proces dlugozyjacy); dziala na baterii.
 $settings = New-ScheduledTaskSettingsSet `
     -RestartInterval (New-TimeSpan -Minutes 1) `
     -RestartCount 999 `
     -ExecutionTimeLimit (New-TimeSpan -Seconds 0) `
+    -MultipleInstances IgnoreNew `
     -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries `
     -StartWhenAvailable
 
-# Konto biezacego uzytkownika, najwyzsze dostepne uprawnienia.
-$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
+# Konto biezacego uzytkownika, najwyzsze uprawnienia.
+# LogonType S4U (nie Interactive!): proces dziala W TLE, BEZ okna konsoli
+# i bez ikony na pasku zadan. Interactive pokazuje konsole recordera, ktora
+# latwo zamknac przypadkiem — a to zabija nagrywanie i gubi biezacy .partial.
+# S4U dziala tez, gdy user nie jest zalogowany.
+$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Highest
 
 if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
     Write-Host "Zadanie istnieje - nadpisuje." -ForegroundColor Yellow
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
 }
 
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
+Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $triggers `
     -Settings $settings -Principal $principal `
-    -Description "Quantlab tick recorder (FIX QUOTE) - autostart + restart po awarii." | Out-Null
+    -Description "Quantlab tick recorder (FIX QUOTE): autostart + wskrzeszanie co 5 min." | Out-Null
 
-Write-Host "`nZarejestrowano. Uwaga: recorder moze juz dzialac jako reczny proces -" -ForegroundColor Green
-Write-Host "zatrzymaj stara instancje, zeby uniknac dwoch sesji zapisujacych do data\ticks." -ForegroundColor Yellow
+Write-Host "`nZarejestrowano (AtStartup + powtarzanie co 5 min, IgnoreNew)." -ForegroundColor Green
+Write-Host "UWAGA: zadanie ma byc JEDYNYM wlascicielem procesu." -ForegroundColor Yellow
+Write-Host "Zatrzymaj reczne instancje, inaczej beda duplikaty tickow:" -ForegroundColor Yellow
+Write-Host "  Get-Process recorder -ErrorAction SilentlyContinue | Stop-Process" -ForegroundColor Yellow
 Write-Host "Start teraz:  Start-ScheduledTask -TaskName $TaskName" -ForegroundColor Green
