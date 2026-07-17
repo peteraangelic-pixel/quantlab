@@ -95,6 +95,9 @@ pub async fn run(cfg: Config) -> Result<()> {
                     }
                     Ok(Event::Heartbeat) => {}
                     Ok(Event::ExecutionEvent(e)) => info!("execution event: {:?}", e.execution_type),
+                    Ok(Event::OrderError(e)) => {
+                        error!("order error {}: {:?}", e.error_code, e.description)
+                    }
                     Ok(Event::Other(pt, _)) => warn!("nieobsługiwana ramka typu {pt}"),
                     Err(e) => {
                         error!("połączenie przerwane: {e}");

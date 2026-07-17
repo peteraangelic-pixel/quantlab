@@ -44,6 +44,8 @@ impl FrameSender {
 pub enum Event {
     Spot(ProtoOaSpotEvent),
     ExecutionEvent(ProtoOaExecutionEvent),
+    /// Błąd żądania zleceniowego (ORDER_ERROR_EVENT) — nie zrywa sesji.
+    OrderError(ProtoOaOrderErrorEvent),
     Error(ProtoOaErrorRes),
     Heartbeat,
     /// Nierozpoznany/nieobsługiwany typ ramki (payloadType).
@@ -64,6 +66,11 @@ fn classify(frame: ProtoMessage) -> Event {
     } else if pt == ProtoOaPayloadType::ProtoOaExecutionEvent as u32 {
         match ProtoOaExecutionEvent::decode(payload) {
             Ok(e) => Event::ExecutionEvent(e),
+            Err(_) => Event::Other(pt, frame),
+        }
+    } else if pt == ProtoOaPayloadType::ProtoOaOrderErrorEvent as u32 {
+        match ProtoOaOrderErrorEvent::decode(payload) {
+            Ok(e) => Event::OrderError(e),
             Err(_) => Event::Other(pt, frame),
         }
     } else if pt == ProtoOaPayloadType::ProtoOaErrorRes as u32 {
@@ -212,6 +219,62 @@ impl CTraderSession {
             )
             .await?;
         Ok(res.symbol)
+    }
+
+    /// Konta przypięte do access tokenu — do discovery ctidTraderAccountId
+    /// (ctid ≠ login FIX; wzór użycia: examples/auth_check.rs).
+    pub async fn account_list(
+        &mut self,
+        access_token: &str,
+    ) -> Result<Vec<ProtoOaCtidTraderAccount>> {
+        let res: ProtoOaGetAccountListByAccessTokenRes = self
+            .request(
+                ProtoOaPayloadType::ProtoOaGetAccountsByAccessTokenReq,
+                &ProtoOaGetAccountListByAccessTokenReq {
+                    payload_type: None,
+                    access_token: access_token.to_string(),
+                },
+                ProtoOaPayloadType::ProtoOaGetAccountsByAccessTokenRes,
+            )
+            .await?;
+        Ok(res.ctid_trader_account)
+    }
+
+    /// Otwarte pozycje i wiszące zlecenia konta (ProtoOAReconcileReq).
+    pub async fn reconcile(&mut self, account_id: i64) -> Result<ProtoOaReconcileRes> {
+        self.request(
+            ProtoOaPayloadType::ProtoOaReconcileReq,
+            &ProtoOaReconcileReq {
+                payload_type: None,
+                ctid_trader_account_id: account_id,
+                return_protection_orders: None,
+            },
+            ProtoOaPayloadType::ProtoOaReconcileRes,
+        )
+        .await
+    }
+
+    /// Historia zleceń konta w oknie czasu — do wyjaśniania losu zleceń
+    /// po timeoucie (odpowiednik FIX 35=H w warstwie Open API).
+    pub async fn order_list(
+        &mut self,
+        account_id: i64,
+        from_ts_ms: i64,
+        to_ts_ms: i64,
+    ) -> Result<Vec<ProtoOaOrder>> {
+        let res: ProtoOaOrderListRes = self
+            .request(
+                ProtoOaPayloadType::ProtoOaOrderListReq,
+                &ProtoOaOrderListReq {
+                    payload_type: None,
+                    ctid_trader_account_id: account_id,
+                    from_timestamp: Some(from_ts_ms),
+                    to_timestamp: Some(to_ts_ms),
+                },
+                ProtoOaPayloadType::ProtoOaOrderListRes,
+            )
+            .await?;
+        Ok(res.order)
     }
 
     pub async fn subscribe_spots(&mut self, account_id: i64, symbol_ids: Vec<i64>) -> Result<()> {
