@@ -111,9 +111,17 @@ przez PosMaintRptID 721). Bezpieczniki: tylko host demo, twarde sufity
 wolumenu per symbol, symbol spoza listy = odmowa. Smoke na żywo przeszedł
 (XAUUSD 1 oz open→close, pozycja 52626299); jednostki tagu 38 POTWIERDZONE:
 1 = 1 oz = 0.01 lota. Mapa symbol→ID ze zrzutu recordera (fix_symbols.tsv)
-— NIE otwieramy drugiej sesji QUOTE (wykopałaby recordera). Następne:
-rozprowadzenie żywych ticków z recordera + archetypy agentów (timing
-zmienności + trend_follower + kontrole losowe) + risk manager.
+— NIE otwieramy drugiej sesji QUOTE (wykopałaby recordera).
+
+Zrealizowane 2026-07-17 (2): `crates/runner` — runner agentów NA ŻYWO przez
+Open API (kanoniczny silnik): spoty → agenci → ProtoOANewOrderReq market,
+audyt/reconcile/kill-switch/limity jak crates/trader + strażnik jednostek
+(Open API: volume w 0.01 jednostki bazowej; 0.05 BTC = 5, potwierdzone
+fillami). Archetypy: trend_follower z bramką okien zmienności vs bez, ich
+papierowe bliźniaki i kontrole losowe — jeden proces, ten sam strumień.
+Raport okresowy przez LLM (LM Studio, tylko opis — zero decyzji). Smoke
+live przeszedł (10 round-tripów BTCUSD, live vs paper-twin −10.71 vs
+−10.70 USD → poślizg demo ≈ 0); wyniki sesji → research/experiments.jsonl.
 
 ## Etap 6 — Mikro-live
 Minimalny wolumen na rachunku realnym. Porównanie poślizgu i wypełnień
