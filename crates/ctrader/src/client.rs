@@ -277,6 +277,33 @@ impl CTraderSession {
         Ok(res.order)
     }
 
+    /// Historyczne trendbary symbolu (ProtoOAGetTrendbarsReq). Zakres w ms
+    /// epoki; serwer ogranicza wielkość odpowiedzi — wołający dzieli zakres
+    /// na kawałki i skleja.
+    pub async fn get_trendbars(
+        &mut self,
+        account_id: i64,
+        symbol_id: i64,
+        period: ProtoOaTrendbarPeriod,
+        from_ts_ms: i64,
+        to_ts_ms: i64,
+    ) -> Result<ProtoOaGetTrendbarsRes> {
+        self.request(
+            ProtoOaPayloadType::ProtoOaGetTrendbarsReq,
+            &ProtoOaGetTrendbarsReq {
+                payload_type: None,
+                ctid_trader_account_id: account_id,
+                from_timestamp: Some(from_ts_ms),
+                to_timestamp: Some(to_ts_ms),
+                period: period as i32,
+                symbol_id,
+                count: None,
+            },
+            ProtoOaPayloadType::ProtoOaGetTrendbarsRes,
+        )
+        .await
+    }
+
     pub async fn subscribe_spots(&mut self, account_id: i64, symbol_ids: Vec<i64>) -> Result<()> {
         let _res: ProtoOaSubscribeSpotsRes = self
             .request(
