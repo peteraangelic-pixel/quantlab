@@ -39,9 +39,6 @@ use tracing::{info, warn};
 
 /// Ile czekamy na pojedynczą wiadomość, zanim uznamy sesję za martwą.
 const WAIT: Duration = Duration::from_secs(20);
-/// Twarde limity globalne.
-const MAX_OPEN_POSITIONS: usize = 3;
-const MAX_DAILY_ORDERS: usize = 20;
 /// Pary (host, login) z prawem handlu. Rozszerzenie = świadoma zmiana kodu.
 const ALLOWED_DEMO: &[(&str, &str)] = &[("demo-uk-eqx-01.p.c-trader.com", "4249985")];
 
@@ -50,6 +47,35 @@ const ALLOWED_DEMO: &[(&str, &str)] = &[("demo-uk-eqx-01.p.c-trader.com", "42499
 #[derive(Debug, Deserialize)]
 struct Cfg {
     fix: FixSection,
+    #[serde(default)]
+    trader: TraderSection,
+}
+
+/// Limity globalne — konfigurowalne, domyślnie SZEROKIE (decyzja usera
+/// 2026-07-17: demo to poligon, limity mają łapać bugi typu „pętla
+/// wysyła zlecenia bez końca", nie ograniczać eksperymenty).
+#[derive(Debug, Deserialize)]
+struct TraderSection {
+    #[serde(default = "default_max_open_positions")]
+    max_open_positions: usize,
+    #[serde(default = "default_max_daily_orders")]
+    max_daily_orders: usize,
+}
+
+impl Default for TraderSection {
+    fn default() -> Self {
+        Self {
+            max_open_positions: default_max_open_positions(),
+            max_daily_orders: default_max_daily_orders(),
+        }
+    }
+}
+
+fn default_max_open_positions() -> usize {
+    50
+}
+fn default_max_daily_orders() -> usize {
+    500
 }
 
 #[derive(Debug, Deserialize)]
@@ -101,16 +127,18 @@ fn ensure_no_kill_switch() -> Result<()> {
     Ok(())
 }
 
-/// Twarde sufity wolumenu (tag 38) per symbol, w jednostkach bazowych
-/// brokera. ZWERYFIKOWANE smoke'em 2026-07-17: 38=1 na XAUUSD = 1 oz
-/// = 0.01 lota (pozycja 52626299). Symbol spoza listy = odmowa.
+/// Sufity wolumenu POJEDYNCZEGO zlecenia (tag 38), jednostki bazowe
+/// brokera (ZWERYFIKOWANE smoke'em: 38=1 na XAUUSD = 1 oz = 0.01 lota,
+/// pozycja 52626299). Szerokie — chronią przed pomyloną interpretacją
+/// jednostek (np. wysłaniem lotów zamiast uncji), nie przed graniem.
+/// Symbol spoza listy = odmowa (nie znamy jego jednostek).
 fn max_qty(symbol: &str) -> Option<f64> {
     Some(match symbol {
-        "XAUUSD" => 5.0,                 // ≤ 5 oz  (0.05 lota po 100 oz)
-        "EURUSD" | "USDJPY" => 10_000.0, // ≤ 0.1 lota
-        "US500" | "NAS100" => 5.0,       // ≤ 5 indeksów
-        "BTCUSD" => 0.05,                // ≤ 0.05 BTC
-        "XTIUSD" => 10.0,                // ≤ 10 baryłek
+        "XAUUSD" => 20.0,                 // ≤ 20 oz (0.2 lota)
+        "EURUSD" | "USDJPY" => 100_000.0, // ≤ 1 lot
+        "US500" | "NAS100" => 20.0,       // ≤ 20 indeksów
+        "BTCUSD" => 0.5,                  // ≤ 0.5 BTC
+        "XTIUSD" => 100.0,                // ≤ 100 baryłek
         _ => return None,
     })
 }
@@ -535,6 +563,7 @@ async fn wait_terminal(
 /// kill-switch, niepewne stany, limit dzienny, limit otwartych pozycji.
 async fn open_gate(
     audit: &Audit,
+    limits: &TraderSection,
     tx: &FixSender,
     rx: &mut FixReceiver,
 ) -> Result<Vec<Position>> {
@@ -549,13 +578,15 @@ async fn open_gate(
     );
     let today = intents_on_day(&text, &today_utc());
     ensure!(
-        today < MAX_DAILY_ORDERS,
-        "limit dzienny {MAX_DAILY_ORDERS} zleceń wyczerpany ({today})"
+        today < limits.max_daily_orders,
+        "limit dzienny {} zleceń wyczerpany ({today}) — podnieś [trader].max_daily_orders w configu",
+        limits.max_daily_orders
     );
     let positions = fetch_positions(tx, rx).await?;
     ensure!(
-        positions.len() < MAX_OPEN_POSITIONS,
-        "limit {MAX_OPEN_POSITIONS} otwartych pozycji osiągnięty ({})",
+        positions.len() < limits.max_open_positions,
+        "limit {} otwartych pozycji osiągnięty ({}) — podnieś [trader].max_open_positions w configu",
+        limits.max_open_positions,
         positions.len()
     );
     Ok(positions)
@@ -690,7 +721,7 @@ async fn main() -> Result<()> {
                 .cloned();
             let (tx, mut rx) = connect_trade(&cfg.fix).await?;
             if close_pos.is_none() {
-                open_gate(&audit, &tx, &mut rx).await?;
+                open_gate(&audit, &cfg.trader, &tx, &mut rx).await?;
             }
             let (status, pos) = send_market(
                 &tx,
@@ -737,7 +768,7 @@ async fn main() -> Result<()> {
         "smoke" => {
             let (tx, mut rx) = connect_trade(&cfg.fix).await?;
             println!("== 1. pozycje przed ==");
-            let before = open_gate(&audit, &tx, &mut rx).await?;
+            let before = open_gate(&audit, &cfg.trader, &tx, &mut rx).await?;
             print_positions(&before, &sym);
 
             println!("== 2. otwieram XAUUSD BUY qty=1 (mikro) ==");
@@ -843,10 +874,18 @@ mod tests {
 
     #[test]
     fn sufity_wolumenu_znane_symbole_i_odmowa_nieznanych() {
-        assert!(check_qty("XAUUSD", 1.0).is_ok());
-        assert!(check_qty("XAUUSD", 5.01).is_err());
+        assert!(check_qty("XAUUSD", 20.0).is_ok());
+        assert!(check_qty("XAUUSD", 20.01).is_err());
         assert!(check_qty("XAUUSD", 0.0).is_err());
+        assert!(check_qty("EURUSD", 100_000.0).is_ok());
         assert!(check_qty("GBPJPY", 0.01).is_err(), "symbol spoza listy = odmowa");
+    }
+
+    #[test]
+    fn domyslne_limity_sa_szerokie() {
+        let t = TraderSection::default();
+        assert_eq!(t.max_open_positions, 50);
+        assert_eq!(t.max_daily_orders, 500);
     }
 
     #[test]
