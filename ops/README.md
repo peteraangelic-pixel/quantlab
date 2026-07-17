@@ -91,11 +91,15 @@ nie) w ≤ 5 min. Weryfikacja po wdrożeniu: po odpaleniu powtórzenia przy
 żywym procesie zadanie zwraca `LastTaskResult = 2147946720` (0x800710E0)
 i **nie** startuje drugiej instancji — dokładnie to, o co chodzi.
 
-**Właściwa naprawa jest wciąż DO ZROBIENIA:** pętla reconnect z backoffem
-w `crates/recorder/src/fix_source.rs` (dziś `"5"`/zerwane połączenie robi
-`break` z głównej pętli → proces kończy pracę). Wyzwalacz to siatka
-bezpieczeństwa, nie rozwiązanie: przy każdym zerwaniu tracimy do 5 min
-ticków i bieżący plik `.partial`.
+**Właściwa naprawa (wdrożona):** `crates/recorder/src/fix_source.rs` ma
+pętlę reconnect z backoffem wykładniczym (1 s → cap 60 s, reset po ≥ 60 s
+zdrowej sesji). Zerwane połączenie, logout serwera i cisza na łączu > 90 s
+(martwe TCP — proces „żywy" dla Harmonogramu, więc wyzwalacz by nie pomógł)
+kończą tylko SESJĘ, nie proces; `TickSink` przeżywa reconnect, więc plik
+bieżącej godziny nie przepada. Fatalne pozostają (kod ≠ 0 → restart robi
+Harmonogram): odrzucony logon zanim jakakolwiek sesja się powiodła (złe
+hasło), błędna konfiguracja symboli, błędy zapisu na dysk. Wyzwalacz co
+5 min zostaje jako siatka bezpieczeństwa na awarie samego procesu.
 
 ### Zasada: jeden właściciel procesu
 
