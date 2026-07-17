@@ -103,7 +103,17 @@ Rozszerzenie crates/ctrader o zlecenia (ProtoOANewOrderReq, 2106) i
 zdarzenia egzekucji; risk manager (limity dzienne, max pozycja, blackout).
 Demo = test INTEGRACYJNY (poprawność, stabilność, rekonekty), nie dowód
 edge'u — wypełnienia demo są nierealistycznie dobre. **Wyjście:** tydzień
-bezawaryjnej pracy na demo, PnL logowany tick-po-ticku.
+bezawaryjnej pracy na demo, PnL logowany tick-po-tick.
+
+Przedsionek zrealizowany 2026-07-17: `crates/trader` — CLI zleceń przez
+FIX TRADE (port 5212; NewOrderSingle market, pozycje 35=AN/AP, zamykanie
+przez PosMaintRptID 721). Bezpieczniki: tylko host demo, twarde sufity
+wolumenu per symbol, symbol spoza listy = odmowa. Smoke na żywo przeszedł
+(XAUUSD 1 oz open→close, pozycja 52626299); jednostki tagu 38 POTWIERDZONE:
+1 = 1 oz = 0.01 lota. Mapa symbol→ID ze zrzutu recordera (fix_symbols.tsv)
+— NIE otwieramy drugiej sesji QUOTE (wykopałaby recordera). Następne:
+rozprowadzenie żywych ticków z recordera + archetypy agentów (timing
+zmienności + trend_follower + kontrole losowe) + risk manager.
 
 ## Etap 6 — Mikro-live
 Minimalny wolumen na rachunku realnym. Porównanie poślizgu i wypełnień

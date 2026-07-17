@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/ctrader", "crates/fix", "crates/recorder"]
+members = ["crates/ctrader", "crates/fix", "crates/recorder", "crates/trader"]
 
 [workspace.dependencies]
 anyhow = "1"
