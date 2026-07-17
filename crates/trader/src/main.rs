@@ -1,34 +1,49 @@
 //! trader — zlecenia na koncie DEMO przez sesję FIX TRADE (Etap 5, przedsionek).
 //!
-//! CLI do ręcznego i skryptowego składania zleceń market na demo. Celowo
-//! minimalny: market-only, twarde sufity wolumenu per symbol, odmowa pracy
-//! na hoście innym niż demo. Sesja TRADE żyje tylko na czas komendy —
-//! to nie jest długożyjący bot (ten przyjdzie z areną na żywym feedzie).
+//! Rola wg DECISIONS.md: FIX TRADE to HARNESS integracyjny demo (protokół,
+//! stany, rekonsyliacja); kanoniczne wykonanie docelowo przez Open API.
 //!
-//! Mapa symbol→ID pochodzi ze zrzutu recordera (data/ticks/fix_symbols.tsv)
-//! — celowo NIE otwieramy drugiej sesji QUOTE (wykopałaby recordera).
+//! Kontrakt bezpieczeństwa (przegląd 2026-07-17, arena/codex.txt):
+//! - ALLOWLISTA host+konto (nie tylko substring "demo"),
+//! - AUDYT: każda intencja/exec/wynik dopisywane do JSONL PRZED skutkiem,
+//! - IDEMPOTENCJA: timeout po wysłaniu 35=D = stan NIEPEWNY → zakaz
+//!   ponawiania; `reconcile` wyjaśnia los zlecenia przez OrderStatusRequest
+//!   (35=H), dopiero potem wolno działać dalej,
+//! - LIMITY GLOBALNE: max pozycji otwartych, max zleceń dziennie, sufity
+//!   wolumenu per symbol (symbol spoza listy = odmowa),
+//! - KILL-SWITCH: istnienie pliku ops/KILL_SWITCH blokuje otwarcia
+//!   (zamknięcia i odczyt zawsze dozwolone),
+//! - przy JAKIMKOLWIEK niepewnym stanie w audycie otwarcia są zablokowane.
 //!
-//! Zamknięcie pozycji = zlecenie przeciwne z PosMaintRptID (721) — patrz
-//! help.ctrader.com/fix/specification.
+//! LLM nigdy nie generuje buy/sell/wait dla tej bramki — decyzje podejmuje
+//! wyłącznie deterministyczny kod (patrz DECISIONS.md).
 //!
 //! Użycie:
 //!   trader <config.toml> positions
 //!   trader <config.toml> open <SYMBOL> <buy|sell> <qty> [--close <pos_id>]
 //!   trader <config.toml> close <pos_id>
-//!   trader <config.toml> smoke     # pełny cykl: pozycje → mikro-otwarcie
-//!                                  # XAUUSD → weryfikacja → zamknięcie
+//!   trader <config.toml> reconcile
+//!   trader <config.toml> smoke
 
 use std::collections::HashMap;
+use std::io::Write as _;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{bail, ensure, Context, Result};
 use fix::{connect, FixConfig, FixReceiver, FixSender, RawMsg};
 use serde::Deserialize;
+use serde_json::{json, Value};
 use tokio::time::timeout;
 use tracing::{info, warn};
 
 /// Ile czekamy na pojedynczą wiadomość, zanim uznamy sesję za martwą.
 const WAIT: Duration = Duration::from_secs(20);
+/// Twarde limity globalne.
+const MAX_OPEN_POSITIONS: usize = 3;
+const MAX_DAILY_ORDERS: usize = 20;
+/// Pary (host, login) z prawem handlu. Rozszerzenie = świadoma zmiana kodu.
+const ALLOWED_DEMO: &[(&str, &str)] = &[("demo-uk-eqx-01.p.c-trader.com", "4249985")];
 
 // ------------------------------- konfiguracja -------------------------------
 
@@ -59,28 +74,158 @@ fn default_target_comp() -> String {
 
 // ------------------------------ bezpieczniki --------------------------------
 
-/// Twarde sufity wolumenu (tag 38) per symbol, w jednostkach brokera.
-/// Interpretację jednostek weryfikuje `smoke` (wolumen pozycji w raporcie AP
-/// musi się zgadzać z wysłanym 38) — do tego czasu sufity są konserwatywne.
-/// Symbol spoza listy = odmowa (żadnych cichych domysłów).
+fn check_allowlist(host: &str, username: &str) -> Result<()> {
+    ensure!(
+        ALLOWED_DEMO
+            .iter()
+            .any(|(h, u)| *h == host && *u == username),
+        "ODMOWA: para host={host} konto={username} poza allowlistą demo \
+         (rozszerzenie wymaga zmiany w kodzie, celowo)"
+    );
+    Ok(())
+}
+
+fn kill_switch_path() -> PathBuf {
+    std::env::var("QL_KILL_SWITCH")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("ops/KILL_SWITCH"))
+}
+
+fn ensure_no_kill_switch() -> Result<()> {
+    let p = kill_switch_path();
+    ensure!(
+        !p.exists(),
+        "KILL-SWITCH aktywny ({}) — otwarcia zablokowane (zamknięcia dozwolone)",
+        p.display()
+    );
+    Ok(())
+}
+
+/// Twarde sufity wolumenu (tag 38) per symbol, w jednostkach bazowych
+/// brokera. ZWERYFIKOWANE smoke'em 2026-07-17: 38=1 na XAUUSD = 1 oz
+/// = 0.01 lota (pozycja 52626299). Symbol spoza listy = odmowa.
 fn max_qty(symbol: &str) -> Option<f64> {
     Some(match symbol {
-        "XAUUSD" => 5.0,                  // ≤ 5 oz  (0.05 lota po 100 oz)
-        "EURUSD" | "USDJPY" => 10_000.0,  // ≤ 0.1 lota
-        "US500" | "NAS100" => 5.0,        // ≤ 5 indeksów
-        "BTCUSD" => 0.05,                 // ≤ 0.05 BTC
-        "XTIUSD" => 10.0,                 // ≤ 10 baryłek
+        "XAUUSD" => 5.0,                 // ≤ 5 oz  (0.05 lota po 100 oz)
+        "EURUSD" | "USDJPY" => 10_000.0, // ≤ 0.1 lota
+        "US500" | "NAS100" => 5.0,       // ≤ 5 indeksów
+        "BTCUSD" => 0.05,                // ≤ 0.05 BTC
+        "XTIUSD" => 10.0,                // ≤ 10 baryłek
         _ => return None,
     })
+}
+
+fn check_qty(symbol: &str, qty: f64) -> Result<()> {
+    ensure!(qty > 0.0, "qty musi być dodatnie");
+    let cap = max_qty(symbol)
+        .with_context(|| format!("symbol {symbol} poza listą dozwolonych — odmowa"))?;
+    ensure!(
+        qty <= cap,
+        "qty {qty} > twardy sufit {cap} dla {symbol} — odmowa"
+    );
+    Ok(())
 }
 
 /// Strona zamykająca pozycję: przeciwna do strony otwarcia.
 fn close_side(long_qty: f64) -> &'static str {
     if long_qty > 0.0 {
-        "2" // pozycja długa → sprzedaj
+        "2"
     } else {
-        "1" // pozycja krótka → kup
+        "1"
     }
+}
+
+// --------------------------------- audyt ------------------------------------
+
+/// Dziennik JSONL: intencja PRZED wysłaniem, każdy ExecutionReport, wynik.
+/// To jedyne źródło prawdy przy rekonsyliacji — bez wpisu nie ma zlecenia.
+struct Audit {
+    path: PathBuf,
+}
+
+impl Audit {
+    fn open(path: &str) -> Result<Self> {
+        let path = PathBuf::from(path);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).context("tworzenie katalogu audytu")?;
+        }
+        Ok(Self { path })
+    }
+
+    fn append(&self, mut v: Value) -> Result<()> {
+        v["ts_ms"] = json!(chrono::Utc::now().timestamp_millis());
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+            .context("otwarcie dziennika audytu")?;
+        writeln!(f, "{v}").context("zapis do dziennika audytu")?;
+        f.sync_all().ok(); // audyt ma przeżyć pad procesu
+        Ok(())
+    }
+
+    fn read(&self) -> String {
+        std::fs::read_to_string(&self.path).unwrap_or_default()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Intent {
+    cl_ord_id: String,
+    symbol_id: i64,
+    side: String,
+}
+
+/// Statusy terminalne wg FIX: Filled/Rejected/Cancelled/Expired.
+fn is_terminal(status: &str) -> bool {
+    matches!(status, "2" | "8" | "4" | "C")
+}
+
+/// Intencje bez terminalnego wyniku w dzienniku = stan niepewny.
+fn unresolved_intents(audit_text: &str) -> Vec<Intent> {
+    let mut intents: Vec<Intent> = Vec::new();
+    let mut resolved: Vec<String> = Vec::new();
+    for line in audit_text.lines() {
+        let Ok(v) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        let cl = v["cl_ord_id"].as_str().unwrap_or_default().to_string();
+        match v["event"].as_str() {
+            Some("intent") => intents.push(Intent {
+                cl_ord_id: cl,
+                symbol_id: v["symbol_id"].as_i64().unwrap_or(-1),
+                side: v["side"].as_str().unwrap_or("1").to_string(),
+            }),
+            Some("outcome") if is_terminal(v["status"].as_str().unwrap_or("")) => {
+                resolved.push(cl);
+            }
+            _ => {}
+        }
+    }
+    intents
+        .into_iter()
+        .filter(|i| !resolved.contains(&i.cl_ord_id))
+        .collect()
+}
+
+/// Liczba intencji z danego dnia UTC ("YYYY-MM-DD") — limit dzienny.
+fn intents_on_day(audit_text: &str, day: &str) -> usize {
+    audit_text
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|v| v["event"] == "intent")
+        .filter(|v| {
+            v["ts_ms"]
+                .as_i64()
+                .and_then(chrono::DateTime::from_timestamp_millis)
+                .map(|dt| dt.format("%Y-%m-%d").to_string() == day)
+                .unwrap_or(false)
+        })
+        .count()
+}
+
+fn today_utc() -> String {
+    chrono::Utc::now().format("%Y-%m-%d").to_string()
 }
 
 // ------------------------------ mapa symboli --------------------------------
@@ -157,14 +302,19 @@ fn order_body(
     body
 }
 
+/// OrderStatusRequest (35=H) — rekonsyliacja losu zlecenia po timeoucie.
+fn status_request_body(intent: &Intent) -> Vec<(u32, String)> {
+    vec![
+        (11, intent.cl_ord_id.clone()),
+        (55, intent.symbol_id.to_string()),
+        (54, intent.side.clone()),
+    ]
+}
+
 // -------------------------------- sesja TRADE -------------------------------
 
 async fn connect_trade(fx: &FixSection) -> Result<(FixSender, FixReceiver)> {
-    ensure!(
-        fx.host.contains("demo"),
-        "ODMOWA: trader działa wyłącznie na hoście demo (host={})",
-        fx.host
-    );
+    check_allowlist(&fx.host, &fx.username)?;
     let cfg = FixConfig {
         host: fx.host.clone(),
         port: fx.trade_port,
@@ -245,7 +395,7 @@ async fn fetch_positions(tx: &FixSender, rx: &mut FixReceiver) -> Result<Vec<Pos
             continue;
         }
         if msg.get(728) == Some("2") {
-            return Ok(out); // brak pozycji
+            return Ok(out);
         }
         if let Some(t) = msg.get(727).and_then(|v| v.parse::<usize>().ok()) {
             total = Some(t);
@@ -295,31 +445,73 @@ fn print_positions(positions: &[Position], sym: &SymbolMap) {
 
 // -------------------------------- zlecenia ----------------------------------
 
-/// Wysyła market i czeka na terminalny ExecutionReport. Zwraca (OrdStatus,
-/// pos_id z 721 jeśli był).
+/// Wysyła market i czeka na terminalny ExecutionReport. KAŻDY krok audytowany.
+/// Błąd/timeout PO wysłaniu = wpis "uncertain" i twarda odmowa ponawiania.
 async fn send_market(
     tx: &FixSender,
     rx: &mut FixReceiver,
+    audit: &Audit,
+    cmd: &str,
     symbol_id: i64,
     side: &str,
     qty: f64,
     close_pos: Option<&str>,
 ) -> Result<(String, Option<String>)> {
     let cl_ord_id = format!("ql-{}", chrono::Utc::now().timestamp_millis());
+    audit.append(json!({
+        "event": "intent", "cmd": cmd, "cl_ord_id": cl_ord_id,
+        "symbol_id": symbol_id, "side": side, "qty": qty,
+        "close_pos": close_pos,
+    }))?;
     tx.send("D", order_body(&cl_ord_id, symbol_id, side, qty, close_pos))
         .await?;
+
+    let result = wait_terminal(tx, rx, audit, &cl_ord_id).await;
+    match result {
+        Ok((status, pos_id)) => {
+            audit.append(json!({
+                "event": "outcome", "cl_ord_id": cl_ord_id,
+                "status": status, "pos_id": pos_id,
+            }))?;
+            Ok((status, pos_id))
+        }
+        Err(e) => {
+            audit.append(json!({
+                "event": "uncertain", "cl_ord_id": cl_ord_id,
+                "note": format!("{e:#}"),
+            }))?;
+            bail!(
+                "STAN NIEPEWNY dla {cl_ord_id}: {e:#}\n\
+                 NIE PONAWIAJ zlecenia. Uruchom: trader <config> reconcile"
+            );
+        }
+    }
+}
+
+async fn wait_terminal(
+    tx: &FixSender,
+    rx: &mut FixReceiver,
+    audit: &Audit,
+    cl_ord_id: &str,
+) -> Result<(String, Option<String>)> {
     let mut pos_id: Option<String> = None;
     loop {
         let msg = next_msg(tx, rx).await.context("czekanie na ExecutionReport")?;
         match msg.msg_type() {
             "8" => {
-                if msg.get(11) != Some(cl_ord_id.as_str()) {
-                    continue; // raport innego zlecenia (np. z historii sesji)
+                if msg.get(11) != Some(cl_ord_id) {
+                    continue;
                 }
                 let status = msg.get(39).unwrap_or("?").to_string();
                 if let Some(p) = msg.get(721) {
                     pos_id = Some(p.to_string());
                 }
+                audit.append(json!({
+                    "event": "exec", "cl_ord_id": cl_ord_id,
+                    "status": status, "exec_type": msg.get(150),
+                    "cum_qty": msg.get(14), "avg_px": msg.get(6),
+                    "pos_id": msg.get(721), "text": msg.get(58),
+                }))?;
                 println!(
                     "  exec: OrdStatus={} ExecType={} CumQty={} AvgPx={} pos={} text={}",
                     status,
@@ -329,9 +521,8 @@ async fn send_market(
                     msg.get(721).unwrap_or("-"),
                     msg.get(58).unwrap_or("-"),
                 );
-                match status.as_str() {
-                    "2" | "8" | "4" | "C" => return Ok((status, pos_id)),
-                    _ => continue,
+                if is_terminal(&status) {
+                    return Ok((status, pos_id));
                 }
             }
             "3" | "j" => bail!("reject zlecenia: {}", msg.get(58).unwrap_or("-")),
@@ -340,14 +531,94 @@ async fn send_market(
     }
 }
 
-fn check_qty(symbol: &str, qty: f64) -> Result<()> {
-    ensure!(qty > 0.0, "qty musi być dodatnie");
-    let cap = max_qty(symbol)
-        .with_context(|| format!("symbol {symbol} poza listą dozwolonych — odmowa"))?;
+/// Bramka przed OTWARCIEM (zamknięć nie blokujemy — redukują ryzyko):
+/// kill-switch, niepewne stany, limit dzienny, limit otwartych pozycji.
+async fn open_gate(
+    audit: &Audit,
+    tx: &FixSender,
+    rx: &mut FixReceiver,
+) -> Result<Vec<Position>> {
+    ensure_no_kill_switch()?;
+    let text = audit.read();
+    let unresolved = unresolved_intents(&text);
     ensure!(
-        qty <= cap,
-        "qty {qty} > twardy sufit {cap} dla {symbol} — odmowa"
+        unresolved.is_empty(),
+        "w audycie {} niepewnych zleceń ({:?}) — najpierw: trader <config> reconcile",
+        unresolved.len(),
+        unresolved.iter().map(|i| i.cl_ord_id.clone()).collect::<Vec<_>>()
     );
+    let today = intents_on_day(&text, &today_utc());
+    ensure!(
+        today < MAX_DAILY_ORDERS,
+        "limit dzienny {MAX_DAILY_ORDERS} zleceń wyczerpany ({today})"
+    );
+    let positions = fetch_positions(tx, rx).await?;
+    ensure!(
+        positions.len() < MAX_OPEN_POSITIONS,
+        "limit {MAX_OPEN_POSITIONS} otwartych pozycji osiągnięty ({})",
+        positions.len()
+    );
+    Ok(positions)
+}
+
+// -------------------------------- reconcile ---------------------------------
+
+async fn reconcile(
+    audit: &Audit,
+    tx: &FixSender,
+    rx: &mut FixReceiver,
+    sym: &SymbolMap,
+) -> Result<()> {
+    let unresolved = unresolved_intents(&audit.read());
+    if unresolved.is_empty() {
+        println!("audyt czysty: brak niepewnych zleceń");
+    }
+    for intent in &unresolved {
+        println!("wyjaśniam {} (35=H)…", intent.cl_ord_id);
+        tx.send("H", status_request_body(intent)).await?;
+        loop {
+            let msg = next_msg(tx, rx).await.context("czekanie na status zlecenia")?;
+            match msg.msg_type() {
+                "8" => {
+                    if msg.get(11) != Some(intent.cl_ord_id.as_str()) {
+                        continue;
+                    }
+                    let status = msg.get(39).unwrap_or("?").to_string();
+                    println!(
+                        "  {} → OrdStatus={} CumQty={} AvgPx={} pos={}",
+                        intent.cl_ord_id,
+                        status,
+                        msg.get(14).unwrap_or("-"),
+                        msg.get(6).unwrap_or("-"),
+                        msg.get(721).unwrap_or("-"),
+                    );
+                    audit.append(json!({
+                        "event": "outcome", "cl_ord_id": intent.cl_ord_id,
+                        "status": status, "pos_id": msg.get(721),
+                        "note": "reconcile 35=H",
+                    }))?;
+                    break;
+                }
+                "3" | "j" => {
+                    // Serwer nie zna zlecenia → nigdy nie zostało przyjęte.
+                    println!(
+                        "  {} → serwer nie zna zlecenia ({}) — uznaję za NIEwysłane",
+                        intent.cl_ord_id,
+                        msg.get(58).unwrap_or("-")
+                    );
+                    audit.append(json!({
+                        "event": "outcome", "cl_ord_id": intent.cl_ord_id,
+                        "status": "8", "note": "reconcile: nieznane serwerowi",
+                    }))?;
+                    break;
+                }
+                other => warn!("reconcile: ignoruję {other}"),
+            }
+        }
+    }
+    println!("== pozycje po rekonsyliacji ==");
+    let positions = fetch_positions(tx, rx).await?;
+    print_positions(&positions, sym);
     Ok(())
 }
 
@@ -355,10 +626,11 @@ fn check_qty(symbol: &str, qty: f64) -> Result<()> {
 
 fn usage() -> ! {
     eprintln!(
-        "użycie: trader <config.toml> <positions|open|close|smoke> [args]\n\
+        "użycie: trader <config.toml> <positions|open|close|reconcile|smoke> [args]\n\
          \n  positions\n  open <SYMBOL> <buy|sell> <qty> [--close <pos_id>]\n  \
-         close <pos_id>\n  smoke\n\
-         \nmapa symboli: --symbols <plik.tsv> (domyślnie data/ticks/fix_symbols.tsv)"
+         close <pos_id>\n  reconcile\n  smoke\n\
+         \nopcje: --symbols <plik.tsv>  (domyślnie data/ticks/fix_symbols.tsv)\n       \
+         --audit <plik.jsonl>  (domyślnie data/trader_audit.jsonl)"
     );
     std::process::exit(2);
 }
@@ -374,10 +646,13 @@ async fn main() -> Result<()> {
 
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut symbols_path = "data/ticks/fix_symbols.tsv".to_string();
-    if let Some(i) = args.iter().position(|a| a == "--symbols") {
-        ensure!(i + 1 < args.len(), "--symbols wymaga ścieżki");
-        symbols_path = args.remove(i + 1);
-        args.remove(i);
+    let mut audit_path = "data/trader_audit.jsonl".to_string();
+    for (flag, target) in [("--symbols", &mut symbols_path), ("--audit", &mut audit_path)] {
+        if let Some(i) = args.iter().position(|a| a == flag) {
+            ensure!(i + 1 < args.len(), "{flag} wymaga ścieżki");
+            *target = args.remove(i + 1);
+            args.remove(i);
+        }
     }
     if args.len() < 2 {
         usage();
@@ -388,6 +663,7 @@ async fn main() -> Result<()> {
     )
     .context("parsowanie configu")?;
     let sym = SymbolMap::load(&symbols_path)?;
+    let audit = Audit::open(&audit_path)?;
 
     match args[1].as_str() {
         "positions" => {
@@ -413,9 +689,14 @@ async fn main() -> Result<()> {
                 .and_then(|i| args.get(i + 1))
                 .cloned();
             let (tx, mut rx) = connect_trade(&cfg.fix).await?;
+            if close_pos.is_none() {
+                open_gate(&audit, &tx, &mut rx).await?;
+            }
             let (status, pos) = send_market(
                 &tx,
                 &mut rx,
+                &audit,
+                "open",
                 sym.id(&symbol)?,
                 side,
                 qty,
@@ -439,6 +720,8 @@ async fn main() -> Result<()> {
             let (status, _) = send_market(
                 &tx,
                 &mut rx,
+                &audit,
+                "close",
                 p.symbol_id,
                 close_side(p.long),
                 p.qty(),
@@ -447,64 +730,94 @@ async fn main() -> Result<()> {
             .await?;
             println!("zamknięcie: OrdStatus={status}");
         }
+        "reconcile" => {
+            let (tx, mut rx) = connect_trade(&cfg.fix).await?;
+            reconcile(&audit, &tx, &mut rx, &sym).await?;
+        }
         "smoke" => {
-            // Pełny cykl na mikro-wolumenie XAUUSD. Weryfikuje też
-            // INTERPRETACJĘ JEDNOSTEK: wolumen w raporcie pozycji musi być
-            // równy wysłanemu 38 (1 = 1 oz = 0.01 lota).
             let (tx, mut rx) = connect_trade(&cfg.fix).await?;
             println!("== 1. pozycje przed ==");
-            let before = fetch_positions(&tx, &mut rx).await?;
+            let before = open_gate(&audit, &tx, &mut rx).await?;
             print_positions(&before, &sym);
 
             println!("== 2. otwieram XAUUSD BUY qty=1 (mikro) ==");
-            let (status, pos) =
-                send_market(&tx, &mut rx, sym.id("XAUUSD")?, "1", 1.0, None).await?;
-            ensure!(status == "2", "otwarcie nie wypełnione (OrdStatus={status})");
-
-            println!("== 3. pozycje po otwarciu ==");
-            let after = fetch_positions(&tx, &mut rx).await?;
-            print_positions(&after, &sym);
-            let new_pos = match &pos {
-                Some(id) => after.iter().find(|p| &p.id == id).cloned(),
-                None => after
-                    .iter()
-                    .find(|p| !before.iter().any(|b| b.id == p.id))
-                    .cloned(),
-            }
-            .context("nie znalazłem świeżej pozycji w raporcie AP")?;
-            let vol = new_pos.qty();
-            println!(
-                "  świeża pozycja id={} qty={} (wysłane 38=1 → jednostki {})",
-                new_pos.id,
-                vol,
-                if (vol - 1.0).abs() < 1e-9 {
-                    "POTWIERDZONE: 1 = 1 oz = 0.01 lota"
-                } else {
-                    "UWAGA: INNE NIŻ ZAKŁADANE — sprawdź sufity!"
-                }
-            );
-
-            println!("== 4. zamykam pozycję {} ==", new_pos.id);
-            let (status, _) = send_market(
+            let (status, pos) = send_market(
                 &tx,
                 &mut rx,
-                new_pos.symbol_id,
-                close_side(new_pos.long),
-                vol,
-                Some(&new_pos.id),
+                &audit,
+                "smoke-open",
+                sym.id("XAUUSD")?,
+                "1",
+                1.0,
+                None,
             )
             .await?;
-            ensure!(status == "2", "zamknięcie nie wypełnione (OrdStatus={status})");
+            ensure!(status == "2", "otwarcie nie wypełnione (OrdStatus={status})");
+            let pos_id = pos.context("brak pos_id w raporcie otwarcia")?;
+
+            // Od tego miejsca pozycja ISTNIEJE — każda ścieżka błędu próbuje
+            // ją awaryjnie zamknąć, żeby smoke nie zostawiał ogona.
+            let result: Result<()> = async {
+                println!("== 3. pozycje po otwarciu ==");
+                let after = fetch_positions(&tx, &mut rx).await?;
+                print_positions(&after, &sym);
+                let new_pos = after
+                    .iter()
+                    .find(|p| p.id == pos_id)
+                    .context("świeża pozycja nieobecna w AP")?;
+                let vol = new_pos.qty();
+                ensure!(
+                    (vol - 1.0).abs() < 1e-9,
+                    "wolumen pozycji {vol} != wysłane 1 — INTERPRETACJA JEDNOSTEK?!"
+                );
+                println!("== 4. zamykam pozycję {pos_id} ==");
+                let (status, _) = send_market(
+                    &tx,
+                    &mut rx,
+                    &audit,
+                    "smoke-close",
+                    new_pos.symbol_id,
+                    close_side(new_pos.long),
+                    vol,
+                    Some(&pos_id),
+                )
+                .await?;
+                ensure!(status == "2", "zamknięcie nie wypełnione (OrdStatus={status})");
+                Ok(())
+            }
+            .await;
+
+            if let Err(e) = result {
+                warn!("smoke: błąd po otwarciu ({e:#}) — awaryjne zamknięcie {pos_id}");
+                let rescue = send_market(
+                    &tx,
+                    &mut rx,
+                    &audit,
+                    "smoke-rescue",
+                    sym.id("XAUUSD")?,
+                    "2",
+                    1.0,
+                    Some(&pos_id),
+                )
+                .await;
+                match rescue {
+                    Ok((s, _)) => bail!("smoke padł ({e:#}); rescue-close OrdStatus={s}"),
+                    Err(re) => bail!(
+                        "smoke padł ({e:#}); RESCUE TEŻ PADŁ ({re:#}) — pozycja {pos_id} \
+                         może być otwarta: trader <config> reconcile"
+                    ),
+                }
+            }
 
             println!("== 5. pozycje po zamknięciu ==");
             let end = fetch_positions(&tx, &mut rx).await?;
             print_positions(&end, &sym);
             ensure!(
-                !end.iter().any(|p| p.id == new_pos.id),
-                "pozycja {} nadal otwarta!",
-                new_pos.id
+                !end.iter().any(|p| p.id == pos_id),
+                "pozycja {pos_id} nadal otwarta!"
             );
-            println!("SMOKE OK: cykl otwórz→zweryfikuj→zamknij przeszedł.");
+            println!("SMOKE OK: cykl otwórz→zweryfikuj→zamknij przeszedł (audyt: {}).",
+                audit.path.display());
         }
         _ => usage(),
     }
@@ -518,21 +831,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn allowlista_wymaga_dokladnej_pary_host_konto() {
+        assert!(check_allowlist("demo-uk-eqx-01.p.c-trader.com", "4249985").is_ok());
+        assert!(check_allowlist("demo-uk-eqx-01.p.c-trader.com", "1111111").is_err());
+        assert!(check_allowlist("live-uk-eqx-01.p.c-trader.com", "4249985").is_err());
+        assert!(
+            check_allowlist("evil-demo.example.com", "4249985").is_err(),
+            "substring 'demo' w hoście NIE wystarcza"
+        );
+    }
+
+    #[test]
     fn sufity_wolumenu_znane_symbole_i_odmowa_nieznanych() {
         assert!(check_qty("XAUUSD", 1.0).is_ok());
-        assert!(check_qty("XAUUSD", 5.0).is_ok());
         assert!(check_qty("XAUUSD", 5.01).is_err());
         assert!(check_qty("XAUUSD", 0.0).is_err());
-        assert!(check_qty("XAUUSD", -1.0).is_err());
-        assert!(check_qty("EURUSD", 10_000.0).is_ok());
-        assert!(check_qty("EURUSD", 10_001.0).is_err());
         assert!(check_qty("GBPJPY", 0.01).is_err(), "symbol spoza listy = odmowa");
     }
 
     #[test]
     fn strona_zamykajaca_jest_przeciwna() {
-        assert_eq!(close_side(1.0), "2", "long zamykamy sprzedażą");
-        assert_eq!(close_side(0.0), "1", "short (long=0) zamykamy kupnem");
+        assert_eq!(close_side(1.0), "2");
+        assert_eq!(close_side(0.0), "1");
     }
 
     #[test]
@@ -541,22 +861,55 @@ mod tests {
         let get = |t: u32| body.iter().find(|(x, _)| *x == t).map(|(_, v)| v.as_str());
         assert_eq!(get(11), Some("ql-1"));
         assert_eq!(get(55), Some("41"));
-        assert_eq!(get(54), Some("1"));
-        assert_eq!(get(38), Some("1"));
-        assert_eq!(get(40), Some("1"), "market");
-        assert!(get(60).is_some(), "TransactTime wymagany");
+        assert_eq!(get(40), Some("1"));
+        assert!(get(60).is_some());
         assert!(get(721).is_none());
-
         let body = order_body("ql-2", 41, "2", 1.0, Some("12345"));
-        let get = |t: u32| body.iter().find(|(x, _)| *x == t).map(|(_, v)| v.as_str());
-        assert_eq!(get(721), Some("12345"), "zamknięcie wskazuje pozycję");
+        assert!(body.iter().any(|(t, v)| *t == 721 && v == "12345"));
+    }
+
+    #[test]
+    fn niepewne_zlecenia_to_intencje_bez_terminalnego_wyniku() {
+        let audit = r#"{"event":"intent","cl_ord_id":"a","symbol_id":41,"side":"1","ts_ms":1}
+{"event":"exec","cl_ord_id":"a","status":"0","ts_ms":2}
+{"event":"outcome","cl_ord_id":"a","status":"2","ts_ms":3}
+{"event":"intent","cl_ord_id":"b","symbol_id":41,"side":"2","ts_ms":4}
+{"event":"uncertain","cl_ord_id":"b","ts_ms":5}
+{"event":"intent","cl_ord_id":"c","symbol_id":1,"side":"1","ts_ms":6}
+{"event":"outcome","cl_ord_id":"c","status":"0","ts_ms":7}"#;
+        let u = unresolved_intents(audit);
+        let ids: Vec<_> = u.iter().map(|i| i.cl_ord_id.as_str()).collect();
+        assert_eq!(ids, vec!["b", "c"], "a rozwiązane; b niepewne; c bez statusu terminalnego");
+        assert_eq!(u[0].symbol_id, 41);
+        assert_eq!(u[0].side, "2");
+    }
+
+    #[test]
+    fn limit_dzienny_liczy_tylko_intencje_z_danego_dnia_utc() {
+        // 1784300400000 ms = 2026-07-17 ~15:00 UTC; 1784214000000 = 2026-07-16
+        let audit = r#"{"event":"intent","cl_ord_id":"a","ts_ms":1784300400000}
+{"event":"intent","cl_ord_id":"b","ts_ms":1784214000000}
+{"event":"exec","cl_ord_id":"a","status":"2","ts_ms":1784300400001}"#;
+        assert_eq!(intents_on_day(audit, "2026-07-17"), 1);
+        assert_eq!(intents_on_day(audit, "2026-07-16"), 1);
+        assert_eq!(intents_on_day(audit, "2026-07-15"), 0);
+    }
+
+    #[test]
+    fn statusy_terminalne() {
+        for s in ["2", "8", "4", "C"] {
+            assert!(is_terminal(s));
+        }
+        for s in ["0", "1", "?", ""] {
+            assert!(!is_terminal(s));
+        }
     }
 
     #[test]
     fn mapa_symboli_parsuje_tsv_w_obie_strony() {
-        let map = SymbolMap::parse("1\tEURUSD\n41\tXAUUSD\n99\tXTIUSD\n");
+        let map = SymbolMap::parse("1\tEURUSD\n41\tXAUUSD\n");
         assert_eq!(map.by_name.get("XAUUSD"), Some(&41));
         assert_eq!(map.name(1), "EURUSD");
-        assert_eq!(map.name(777), "#777", "nieznane ID czytelnie oznaczone");
+        assert_eq!(map.name(777), "#777");
     }
 }

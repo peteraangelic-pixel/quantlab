@@ -83,6 +83,15 @@ uboższe metadane symboli; dlatego Open API pozostaje kanałem docelowym
 (historia, zlecenia z etykietami), a FIX odblokowuje Etap 0 od dziś.
 Sesja TRADE (port 5212) istnieje, ale wykonanie budujemy na Open API.
 
+**Aktualizacja 2026-07-17** (po `crates/trader`, PR #26/#27; przegląd
+zewnętrzny w arena/codex.txt): decyzja POTWIERDZONA świadomie — FIX TRADE
+= harness integracyjny demo (protokół, rekonsyliacja, testy awarii),
+kanoniczny silnik wykonawczy = Open API (KYC zatwierdzone 2026-07-17).
+NIE utrzymujemy dwóch równoległych silników do handlu: strategia/bot
+powstanie na Open API, FIX TRADE zostaje narzędziem testowym. Demo to
+laboratorium WYKONANIA, nie przewagi (fill nierealistyczne — dowód edge'u
+wciąż wyłącznie przez walk-forward + DSR na danych).
+
 ## Python vs Rust w backteście (2026-07-15)
 
 Zmierzone: silnik Pythona robi ~2.4 mln ticków/s na rdzeniu (pętla to
@@ -221,6 +230,18 @@ offline, PRZED walidacją. Twarda kontrola bazowa: `KeywordExtractor`
 `LLMExtractor` wymusza JSON, przycina zakresy, na złą odpowiedź zwraca None
 (zero cichych zmyśleń). Backend: endpoint OpenAI-compatible (LM Studio/
 Ollama; `coach.openai_compat_client`). **LLM nigdy nie dotyka decyzji.**
+
+**Granica doprecyzowana 2026-07-17** (przegląd arena/codex.txt): LLM nie
+generuje `buy/sell/wait` NAWET jako „obserwator" — jego rola to streszczanie
+stanu, klasyfikacja tekstu, opis anomalii i raport po sesji. Decyzje
+handlowe: wyłącznie deterministyczny kod za twardą bramką ryzyka
+(`crates/trader`: allowlista, limity, kill-switch, audyt, rekonsyliacja).
+Zmierzone latencje lokalnych LLM (8 GB VRAM): gemma-4-e4b ~15–29 s/decyzję,
+qwen3.5-9b ~15–54 s (myślenia nie da się wyłączyć promptem) — fizycznie
+poza pętlą wykonawczą. Nuans do werdyktu FOMC: „brak dowodu dla tej
+konfiguracji (model/prompt/32 zdarzenia)", nie „tekst nie może dać sygnału";
+przy powrocie do tematu logować per zdarzenie surową odpowiedź modelu,
+wersję/quant, prompt i parametry (reprodukowalność).
 
 ## Zegar i jakość feedu (2026-07-16)
 

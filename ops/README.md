@@ -229,7 +229,26 @@ realnym znikną. Do tego czasu: **nie licz kosztów EURUSD z surowego spreadu**
 
 ---
 
-## 5. Cotygodniowy baseline (LOKALNY, nie CI)
+## 5. Trader demo — bezpieczniki operacyjne
+
+`crates/trader` (FIX TRADE, port 5212) ma kontrakt bezpieczeństwa opisany
+w nagłówku `crates/trader/src/main.rs`. Operacyjnie najważniejsze:
+
+- **Kill-switch**: `New-Item ops\KILL_SWITCH` blokuje wszystkie OTWARCIA
+  (zamknięcia i odczyt działają — kill-switch nie może więzić ryzyka).
+  Usunięcie pliku odblokowuje. Ścieżkę nadpisuje zmienna `QL_KILL_SWITCH`.
+- **Audyt**: `data\trader_audit.jsonl` — intencja PRZED wysłaniem, każdy
+  ExecutionReport, wynik. Nie kasować; to źródło prawdy rekonsyliacji
+  i limitu dziennego.
+- **Po timeoucie zlecenia NIE PONAWIAĆ** — najpierw
+  `trader config\recorder.toml reconcile` (OrderStatusRequest 35=H wyjaśnia
+  los każdej niepewnej intencji); dopóki audyt ma niepewne wpisy, otwarcia
+  są zablokowane automatycznie.
+- Limity globalne w kodzie: ≤ 3 otwarte pozycje, ≤ 20 zleceń/dzień,
+  sufity wolumenu per symbol, allowlista host+konto (samo „demo" w nazwie
+  hosta NIE wystarcza).
+
+## 6. Cotygodniowy baseline (LOKALNY, nie CI)
 
 Ticki nie są w repo, więc CI nie ma na czym trenować — baseline LightGBM
 chodzi lokalnie, w sobotę 10:00 (rynek zamknięty, tydzień danych kompletny):

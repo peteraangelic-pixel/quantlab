@@ -1628,6 +1628,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "trader"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "fix",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "twox-hash"
 version = "2.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
