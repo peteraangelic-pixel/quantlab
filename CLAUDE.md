@@ -30,6 +30,35 @@ $env:PYTHONIOENCODING = "utf-8"
 - `pytest research/tests` działa tylko z korzenia repo po `pip install -e
   "./research[dev]"` (albo z PYTHONPATH jak wyżej) — inaczej
   `ModuleNotFoundError: quantlab_research`.
+- PowerShell 5.1 psuje UTF-8: NIE edytuj plików repo przez
+  `Get-Content|Set-Content` (mojibake + BOM); używaj bash/`git show`/Write.
+  Python: ustaw `PYTHONUTF8=1`, inaczej `print("→")` wywala się na cp1250.
+
+## Trading na demo (crates/trader — FIX TRADE) i Open API
+
+- `trader <config> positions|open|close|reconcile|smoke` — zlecenia market
+  na koncie demo (port 5212). Kontrakt bezpieczeństwa: nagłówek
+  `crates/trader/src/main.rs` + `ops/README.md` §5. Najważniejsze:
+  **po timeoucie zlecenia NIE ponawiaj — najpierw `reconcile`** (35=H);
+  kill-switch = plik `ops/KILL_SWITCH`; audyt `data/trader_audit.jsonl`
+  (nie kasować). Limity są SZEROKIE celowo (decyzja użytkownika:
+  demo = poligon odwagi; zaostrzamy dopiero przy koncie realnym) —
+  konfiguracja w `[trader]` w configu.
+- Jednostki tagu 38 = jednostki bazowe (1 = 1 oz XAUUSD = 0.01 lota),
+  NIE loty — zweryfikowane na żywo.
+- **Open API działa** (tokeny sandbox w `config/recorder.toml`, gitignored).
+  `ctidTraderAccountId` ≠ login FIX: login 4249985 → ctid **47094101**;
+  każda warstwa Open API robi discovery przez
+  `ProtoOAGetAccountListByAccessTokenReq` (wzór:
+  `crates/ctrader/examples/auth_check.rs`). Kanoniczne wykonanie = Open API,
+  FIX TRADE = harness (DECISIONS.md).
+- NIGDY drugiej sesji FIX QUOTE (wykopie recordera) — ceny dla botów
+  bierz ze spotów Open API albo z broadcastu recordera.
+- LLM (LM Studio :1234, `~\.lmstudio\bin\lms.exe`) nie podejmuje decyzji
+  handlowych — tylko raporty/klasyfikacja. Szybki model: gemma-3-4b
+  (~3 s/odpowiedź); rodziny qwen3.x/gemma-4 myślą niewyłączalnie (15–116 s).
+  Ładuj JEDEN model naraz (8 GB VRAM). Zamknięcie ikonki LM Studio zabija
+  serwer — podnoś przez `lms server start` (headless).
 
 ## Dane i recorder — zasady twarde
 
@@ -49,7 +78,8 @@ $env:PYTHONIOENCODING = "utf-8"
 ## Konwencje pracy
 
 - Pracuj w worktree (`.claude/worktrees/`); każdy krok = osobny PR z testami;
-  **merge tylko za zgodą użytkownika**.
+  merge według własnego uznania (zgoda ogólna użytkownika z 2026-07-17:
+  „sam merguj to, co uznasz za stosowne"). Nigdy push na master bezpośrednio.
 - Wyniki eksperymentów → `research/experiments.jsonl`: hipoteza PRZED testem,
   wynik po. Każdy wynik raportowany PO kosztach; protokół anty-overfitting
   z `docs/DECISIONS.md` obowiązuje każdą metodę.
