@@ -227,6 +227,24 @@ realnym znikną. Do tego czasu: **nie licz kosztów EURUSD z surowego spreadu**
 (bid+ask) w każdej wiadomości — 0% wierszy jednostronnych u wszystkich
 6 płynących symboli, więc recorder nie potrzebuje utrzymywać książki.
 
+### Łatanie luk w nagraniach (backfill trendbarów Open API)
+
+Gdy recorder ma przerwę (incydent, wdrożenie), lukę łatamy historycznymi
+barami M1 z Open API — do OSOBNEGO katalogu (bary ≠ ticki, nie udajemy
+schematu tick):
+
+```powershell
+# zakres UTC [od, do), symbole z config/recorder.toml:
+.\target\release\backfill.exe config/recorder.toml 2026-07-16T01:00 2026-07-16T15:00
+# wynik: data/bars_backfill/bars-m1-<od>-<do>.parquet
+```
+
+Serwer limituje tempo zapytań o historię — narzędzie ma wbudowany odstęp
+600 ms i backoff na `BLOCKED_PAYLOAD_TYPE: rate limited`. XTIUSD zwraca
+0 barów (demo nie ma także historii tego wariantu — spójne z §4). Po
+backfillu sprawdź pokrycie: liczba barów = minuty zakresu × liczba
+płynących symboli.
+
 ---
 
 ## 5. Trader demo — bezpieczniki operacyjne
