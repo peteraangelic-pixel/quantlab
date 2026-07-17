@@ -101,6 +101,30 @@ Harmonogram): odrzucony logon zanim jakakolwiek sesja się powiodła (złe
 hasło), błędna konfiguracja symboli, błędy zapisu na dysk. Wyzwalacz co
 5 min zostaje jako siatka bezpieczeństwa na awarie samego procesu.
 
+### Procedura wdrożenia nowej binarki (lekcja z 2026-07-17)
+
+Rotacja pliku godzinowego jest **leniwa**: stary plik zamyka się dopiero
+przy pierwszym ticku po pełnej godzinie (obserwowane ~40 s po). Wdrożenie
+2026-07-17 zatrzymało recordera o 15:00:35 UTC — sekundy PRZED rotacją —
+i plik godziny 14 został jako `.partial` bez stopki (godzina stracona;
+`Stop-ScheduledTask` dla procesu S4U bez konsoli to w praktyce twardy kill).
+Dlatego przed zatrzymaniem **poczekaj, aż plik poprzedniej godziny zmieni
+rozszerzenie z `.partial` na `.parquet`** — dopiero wtedy w `.partial` jest
+tylko kilkadziesiąt sekund bieżącej godziny:
+
+```powershell
+# tuż po pełnej godzinie UTC; pętla czeka na faktyczną rotację
+while (Get-ChildItem data\ticks -Filter "*-$((Get-Date).ToUniversalTime().AddHours(-1).ToString('yyyyMMdd-HH'))-*.partial") { Start-Sleep 5 }
+Stop-ScheduledTask -TaskName QuantlabRecorder
+# ...podmiana target\release\recorder.exe...
+Start-ScheduledTask -TaskName QuantlabRecorder
+```
+
+Uwaga na weryfikację po starcie: rozmiar otwartego `.partial` w listingu
+katalogu NTFS bywa nieodświeżony (pokazuje 0 B mimo zapisów) — realny
+rozmiar sprawdzisz przez `[System.IO.File]::Open(...).Length` albo po
+prostu połączeniem TCP procesu (`Get-NetTCPConnection -OwningProcess`).
+
 ### Zasada: jeden właściciel procesu
 
 Zadanie ma być **jedynym** właścicielem recordera. Ręcznie uruchomiona
