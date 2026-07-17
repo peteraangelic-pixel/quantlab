@@ -61,9 +61,15 @@ przy risk managerze (Etap 5).
 Dołożone 2026-07-16: `deflated_sharpe.py` (PSR, SR* = oczekiwane maksimum
 z N prób, DSR, minTRL) + `reselection.py` (harness walk-forward: top-K IS →
 OOS vs kontrole losowa/wszystkie, corr rang, DSR zwycięzcy). **Werdykt
-~28-29.07**: odpalić tę maszynerię na dojrzałej próbce. Zmienność
-instrumentów już jest (`multi_history.summary()`), brakuje kosztu RT
-z własnych nagrań.
+~28-29.07**: odpalić tę maszynerię na dojrzałej próbce.
+
+Dołożone 2026-07-17: `instrument_ranking.py` — ranking dzienna σ / koszt RT
+(spread z WŁASNYCH nagrań + prowizja SPECS). Pierwszy przebieg (~2.3 dnia,
+wstępny): NAS100 390.7 > XAUUSD 247.5 > US500 223.8 > BTCUSD 156.9 >
+USDJPY 79.1; EURUSD/XTIUSD poza oceną (flagi jakości demo). Koszt
+przetasowuje kolejność względem samej zmienności (BTC z 1. na 4.).
+Cotygodniowy automat baseline: `ops/install-weekly-baseline-task.ps1`
+(LOKALNY — ticki nie są w repo; sanity gate + wpisy do experiments.jsonl).
 
 ## Etap 3 — Warstwa kontekstu (kalendarz + LLM offline) — CZĘŚCIOWO GOTOWY
 Ingest kalendarza ekonomicznego (czas publikacji znany z góry) + lokalny

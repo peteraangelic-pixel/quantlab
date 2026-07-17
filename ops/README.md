@@ -202,3 +202,22 @@ realnym znikną. Do tego czasu: **nie licz kosztów EURUSD z surowego spreadu**
 (sanity ostrzega). Weryfikacja przy okazji: feed wysyła pełny top‑of‑book
 (bid+ask) w każdej wiadomości — 0% wierszy jednostronnych u wszystkich
 6 płynących symboli, więc recorder nie potrzebuje utrzymywać książki.
+
+---
+
+## 5. Cotygodniowy baseline (LOKALNY, nie CI)
+
+Ticki nie są w repo, więc CI nie ma na czym trenować — baseline LightGBM
+chodzi lokalnie, w sobotę 10:00 (rynek zamknięty, tydzień danych kompletny):
+
+```powershell
+# PowerShell jako administrator, z katalogu repo:
+./ops/install-weekly-baseline-task.ps1     # zadanie QuantlabWeeklyBaseline
+```
+
+Przebieg (`run-weekly-baseline.ps1`, można odpalić ręcznie bez admina):
+bramka `sanity` (kod 2 = twardy błąd danych → stop), potem
+`baseline_lgbm` per symbol (XAUUSD, NAS100, US500, USDJPY, BTCUSD;
+EURUSD pominięty — spread demo ~0 zakłamuje etykiety, XTIUSD nie
+streamuje). Każdy przebieg dopisuje wpis do `research/experiments.jsonl`;
+log w `ops/logs/`.
