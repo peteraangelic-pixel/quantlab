@@ -98,6 +98,22 @@ def test_ramie_kosztowe_z_dodatnia_oplata_zmienia_wartosci_q_nie_rng():
     assert not np.array_equal(q_base, q_cost)
 
 
+def test_sampler_bitowo_rowny_choice():
+    """Szybki sampler w train_q musi konsumowac RNG identycznie jak
+    Generator.choice(3, p=...) — inaczej kotwice replikacji padna."""
+    rng_choice = np.random.default_rng(123)
+    rng_manual = np.random.default_rng(123)
+    prob_rng = np.random.default_rng(7)
+    for _ in range(20_000):
+        raw = prob_rng.random(3) + 1e-9
+        p = raw / raw.sum()
+        expected = rng_choice.choice(3, p=p)
+        cdf = np.cumsum(p)
+        cdf /= cdf[-1]
+        actual = int(np.searchsorted(cdf, rng_manual.random(), side="right"))
+        assert actual == expected
+
+
 def test_kolejnosc_sygnalow_jak_w_baterii_eksp14():
     assert SIGNAL_ORDER["XAUUSD"] == ("EURUSD", "US500", "BTCUSD")
     assert SIGNAL_ORDER["BTCUSD"] == ("EURUSD", "US500", "XAUUSD")

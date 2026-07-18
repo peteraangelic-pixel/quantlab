@@ -248,6 +248,40 @@ zawsze, w każdym przetasowaniu czasu), a nie powtarzalność sygnału.
 każdy przyszły werdykt selekcji musi mieć kontrolę permutacyjną, a
 kryterium rozstrzygającym jest DSR.**
 
+## ⛔ Rodzina B/B3 (Q-learning na sygnałach międzyrynkowych) — OBALONA po kanonie (2026-07-18)
+
+Seria eksperymentów 10–14 z `arena/` + zewnętrzne laboratorium użytkownika
+(`Documents/sqlite super/b3-research-lab`): agenci Q-learning ślepi na kurs
+celu (stan = okno makro 12–15 UTC × znaki momentum 24h trzech innych
+rynków), softmax w treningu, protokół ligowy. Port kanoniczny:
+`research/quantlab_research/b3.py` (kotwice replikacji co do centa;
+b3_lab.py użytkownika miał dla BTC inną kolejność bitów stanu — mediana
+się zgadza dopiero po odtworzeniu kolejności z `b3_full_battery.py`).
+
+Jedyna „żywa" komórka rodziny (B3 na BTCUSD, mediana +4753 netto przy
+always-long −3808) przeszła PREREJESTROWANY kanon: 16 seedów × 4 okna ×
+benchmarki {AL, always-short, flat, pasywne vol-AL} + DSR (n_trials=64)
++ wrażliwość kosztowa. **Wynik: OBLANA (3 z 4 kryteriów)**:
+
+- okna final_q3/final_q4: mediana −657 / **0 transakcji** — w bessie
+  2025-26 (always-short +47.9k) wytrenowane B3 stoi z boku; mechanizm
+  nie łapie NIC z ruchu, który rzekomo „taimował";
+- DSR 0.434 w najlepszym oknie (< 0.5) — nieodróżnialne od ekstremum
+  rodziny ~50 komórek; przy koszcie 40 USD/RT zysk bazowy spada
+  z +5491 do +2333, przy 60 znika;
+- w KAŻDYM oknie istnieje pasywna strategia ≥ B3. To beta reżimu
+  treningowego (short/flat z bessy 2022), nie timing.
+
+Ulepszenia z planu labu przetestowane jako osobne ramiona (strict
+walk-forward, λ tylko z walidacji, predykcje ex ante — potwierdzone 3/3):
+**hybryda przegrywa z własnym pasywnym cieniem** (vol-AL binarny costed
++985/+696 vs hybryda +506/+448 na obu foldach XAUUSD) — decyzje Q
+POGARSZAJĄ czysty vol-targeting; B3-C (koszt w nagrodzie) tnie obrót,
+ale nie bije benchmarków, a wybór λ na walidacji jest niestabilny.
+**Cała historyczna „przewaga" hybrydy to pasywny sizing zmienności —
+znana technika, która nie potrzebuje RL, lig ani sygnałów.** Raporty:
+`research/reports/b3/`, wpisy `b3_*` w experiments.jsonl.
+
 ## ⛔ Makro jako sygnał PROGNOSTYCZNY — OBALONE (`crossmarket.py`)
 
 Złoto vs FRED (2004–2026, ~5600 dni): korelacje **WSPÓŁBIEŻNE** silne i

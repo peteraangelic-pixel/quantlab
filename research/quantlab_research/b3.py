@@ -227,7 +227,14 @@ def train_q(
         previous_position = 0.0  # start epoki: flat
         for t in range(start, stop - 1):
             s, next_s = market.state[t], market.state[t + 1]
-            action = rng.choice(N_ACTIONS, p=_softmax(q[s], temperature))
+            # Bit-w-bit odpowiednik rng.choice(3, p=softmax): Generator.choice
+            # z wektorem p robi cdf=cumsum(p); cdf/=cdf[-1]; u=random();
+            # searchsorted(side="right"). Ta forma jest ~5x szybsza (omija
+            # walidację choice) i konsumuje IDENTYCZNIE jeden double ze
+            # strumienia — parytet sprawdza test_sampler_bitowo_rowny_choice.
+            cdf = np.cumsum(_softmax(q[s], temperature))
+            cdf /= cdf[-1]
+            action = int(np.searchsorted(cdf, rng.random(), side="right"))
             position = ACTION[action] * _size(market, t, arm.sizing)
             reward = position * market.forward_pnl[t] - charge * abs(position - previous_position)
             q[s, action] += learning_rate * (reward + gamma * q[next_s].max() - q[s, action])
