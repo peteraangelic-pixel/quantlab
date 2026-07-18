@@ -48,7 +48,7 @@ Zrealizowane 2026-07-15: `research/quantlab_research/arena.py`
 (multiprocessing, determinizm i zgodność równoległy==sekwencyjny pod
 testami; benchmark na realnych tickach w opisie PR).
 
-## Etap 2 — Baseline + wybór instrumentu (MASZYNERIA GOTOWA, czeka na dane)
+## Etap 2 — Baseline + wybór instrumentu (WERDYKT WYDANY 2026-07-18)
 Cechy z ticków (mikrostruktura: imbalance, tempo ticków, zmiany spreadu,
 korelacje międzyrynkowe w oknach), LightGBM, walidacja walk-forward,
 deflated Sharpe. Empiryczny ranking instrumentów (koszt vs zmienność).
@@ -60,8 +60,16 @@ przy risk managerze (Etap 5).
 
 Dołożone 2026-07-16: `deflated_sharpe.py` (PSR, SR* = oczekiwane maksimum
 z N prób, DSR, minTRL) + `reselection.py` (harness walk-forward: top-K IS →
-OOS vs kontrole losowa/wszystkie, corr rang, DSR zwycięzcy). **Werdykt
-~28-29.07**: odpalić tę maszynerię na dojrzałej próbce.
+OOS vs kontrole losowa/wszystkie, corr rang, DSR zwycięzcy).
+
+**Werdykt formalny 2026-07-18** (`run_stage2_verdict.py`, decyzja: nie
+czekamy do 28.07; 80 h ticków XAUUSD, 400 trend_followerów, kryteria
+ex ante): **BRAK dowodu sygnału** — DSR 7.7e-11 (próg 0.95), wszystkie
+Sharpe OOS ujemne (selekcja −0.28 > losowa −0.35 > wszystkie −0.56).
+Kluczowe: kontrola permutacyjna daje TĘ SAMĄ corr rang (0.60 vs 0.58)
+i tę samą „przewagę" selekcji — corr rang IS↔OOS mierzy tu trwałą
+strukturę przekrojową KOSZTÓW, nie sygnał czasowy; szczegóły i wniosek
+metodologiczny: DECISIONS.md → Werdykty, wpis w experiments.jsonl.
 
 Dołożone 2026-07-17: `instrument_ranking.py` — ranking dzienna σ / koszt RT
 (spread z WŁASNYCH nagrań + prowizja SPECS). Pierwszy przebieg (~2.3 dnia,

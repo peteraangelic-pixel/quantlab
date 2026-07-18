@@ -193,6 +193,24 @@ statystyka ekstremów. `run_dsr_demo.py` pokazuje to ilościowo: surowy Sharpe
 najlepszego rośnie z N (0.16 → 0.29), próg SR* rośnie razem z nim, DSR
 zostaje ~0.5. **Selekcja wyłącznie przez walk-forward + deflated Sharpe.**
 
+## ⛔ Selekcja walk-forward trend_followerów na własnych tickach — BRAK sygnału (2026-07-18)
+
+Formalny werdykt Etapu 2 (`run_stage2_verdict.py`, kryteria ex ante w
+experiments.jsonl): 400 losowych „osobowości" trend_followera, 80 h ticków
+XAUUSD, okresy 30 min, harness reselection (IS 60 / OOS 20 / embargo 2 /
+top-20). Wynik: **DSR 7.7e-11** (próg 0.95), wszystkie Sharpe OOS ujemne
+(selekcja −0.28, kontrola losowa −0.35, wszystkie −0.56).
+
+**Wniosek metodologiczny ważniejszy niż sam werdykt:** kontrola negatywna
+(wspólna permutacja wierszy macierzy zwrotów) dała **tę samą** korelację
+rang IS↔OOS (0.60 vs 0.58) i tę samą „przewagę" selekcji nad losową.
+Czyli wysoka corr rang i `selected_beats_random` mierzą tu **trwałą
+strukturę przekrojową kosztów** (strategie mniej aktywne tracą mniej —
+zawsze, w każdym przetasowaniu czasu), a nie powtarzalność sygnału.
+**Corr rang i „selekcja > losowa" nie są samodzielnym dowodem sygnału —
+każdy przyszły werdykt selekcji musi mieć kontrolę permutacyjną, a
+kryterium rozstrzygającym jest DSR.**
+
 ## ⛔ Makro jako sygnał PROGNOSTYCZNY — OBALONE (`crossmarket.py`)
 
 Złoto vs FRED (2004–2026, ~5600 dni): korelacje **WSPÓŁBIEŻNE** silne i
