@@ -331,12 +331,11 @@ fn order_body(
 }
 
 /// OrderStatusRequest (35=H) — rekonsyliacja losu zlecenia po timeoucie.
+/// cTrader przyjmuje w 35=H wyłącznie ClOrdID (11); tag 55 dostaje
+/// "Tag not defined for this message type" (zweryfikowane drylem
+/// 2026-07-17 — reject maskował wtedy zlecenie WYPEŁNIONE).
 fn status_request_body(intent: &Intent) -> Vec<(u32, String)> {
-    vec![
-        (11, intent.cl_ord_id.clone()),
-        (55, intent.symbol_id.to_string()),
-        (54, intent.side.clone()),
-    ]
+    vec![(11, intent.cl_ord_id.clone())]
 }
 
 // -------------------------------- sesja TRADE -------------------------------
@@ -494,7 +493,16 @@ async fn send_market(
     tx.send("D", order_body(&cl_ord_id, symbol_id, side, qty, close_pos))
         .await?;
 
-    let result = wait_terminal(tx, rx, audit, &cl_ord_id).await;
+    // Wstrzykiwanie awarii do testów kontraktu bezpieczeństwa (ta sama
+    // ścieżka błędu co realny timeout/zerwanie sieci PO wysłaniu 35=D):
+    // QL_CHAOS=drop-after-send symuluje śmierć łącza przed ExecutionReport.
+    let result = if std::env::var("QL_CHAOS").as_deref() == Ok("drop-after-send") {
+        Err(anyhow::anyhow!(
+            "CHAOS: symulowane zerwanie sieci po wysłaniu 35=D"
+        ))
+    } else {
+        wait_terminal(tx, rx, audit, &cl_ord_id).await
+    };
     match result {
         Ok((status, pos_id)) => {
             audit.append(json!({
@@ -516,6 +524,41 @@ async fn send_market(
     }
 }
 
+/// Interpretacja pojedynczej wiadomości podczas czekania na wynik zlecenia
+/// `cl_ord_id` — czysta funkcja, testowalna bez sieci (scenariusz partial
+/// fill: 39=1 NIE kończy czekania, dopiero status terminalny).
+#[derive(Debug, PartialEq)]
+enum ExecStep {
+    /// Nie nasze / nieistotne — czekamy dalej.
+    Ignored,
+    /// ExecutionReport naszego zlecenia.
+    Progress {
+        status: String,
+        pos_id: Option<String>,
+        terminal: bool,
+    },
+    /// Reject sesyjny/biznesowy (35=3/j) — twardy błąd.
+    Reject(String),
+}
+
+fn classify_exec(msg: &RawMsg, cl_ord_id: &str) -> ExecStep {
+    match msg.msg_type() {
+        "8" => {
+            if msg.get(11) != Some(cl_ord_id) {
+                return ExecStep::Ignored;
+            }
+            let status = msg.get(39).unwrap_or("?").to_string();
+            ExecStep::Progress {
+                terminal: is_terminal(&status),
+                pos_id: msg.get(721).map(str::to_string),
+                status,
+            }
+        }
+        "3" | "j" => ExecStep::Reject(msg.get(58).unwrap_or("-").to_string()),
+        _ => ExecStep::Ignored,
+    }
+}
+
 async fn wait_terminal(
     tx: &FixSender,
     rx: &mut FixReceiver,
@@ -525,14 +568,20 @@ async fn wait_terminal(
     let mut pos_id: Option<String> = None;
     loop {
         let msg = next_msg(tx, rx).await.context("czekanie na ExecutionReport")?;
-        match msg.msg_type() {
-            "8" => {
-                if msg.get(11) != Some(cl_ord_id) {
-                    continue;
+        match classify_exec(&msg, cl_ord_id) {
+            ExecStep::Ignored => {
+                if msg.msg_type() != "8" {
+                    warn!("zlecenie: ignoruję {}", msg.msg_type());
                 }
-                let status = msg.get(39).unwrap_or("?").to_string();
-                if let Some(p) = msg.get(721) {
-                    pos_id = Some(p.to_string());
+            }
+            ExecStep::Reject(text) => bail!("reject zlecenia: {text}"),
+            ExecStep::Progress {
+                status,
+                pos_id: msg_pos,
+                terminal,
+            } => {
+                if msg_pos.is_some() {
+                    pos_id = msg_pos;
                 }
                 audit.append(json!({
                     "event": "exec", "cl_ord_id": cl_ord_id,
@@ -549,12 +598,10 @@ async fn wait_terminal(
                     msg.get(721).unwrap_or("-"),
                     msg.get(58).unwrap_or("-"),
                 );
-                if is_terminal(&status) {
+                if terminal {
                     return Ok((status, pos_id));
                 }
             }
-            "3" | "j" => bail!("reject zlecenia: {}", msg.get(58).unwrap_or("-")),
-            other => warn!("zlecenie: ignoruję {other}"),
         }
     }
 }
@@ -631,16 +678,34 @@ async fn reconcile(
                     break;
                 }
                 "3" | "j" => {
-                    // Serwer nie zna zlecenia → nigdy nie zostało przyjęte.
-                    println!(
-                        "  {} → serwer nie zna zlecenia ({}) — uznaję za NIEwysłane",
-                        intent.cl_ord_id,
-                        msg.get(58).unwrap_or("-")
-                    );
-                    audit.append(json!({
-                        "event": "outcome", "cl_ord_id": intent.cl_ord_id,
-                        "status": "8", "note": "reconcile: nieznane serwerowi",
-                    }))?;
+                    let text = msg.get(58).unwrap_or("-");
+                    if text.starts_with("ORDER_NOT_FOUND") {
+                        // Jedyny reject rozstrzygalny bezpiecznie: serwer
+                        // potwierdza, że zlecenia nie ma → nigdy nie dotarło.
+                        println!(
+                            "  {} → ORDER_NOT_FOUND — uznaję za NIEwysłane",
+                            intent.cl_ord_id
+                        );
+                        audit.append(json!({
+                            "event": "outcome", "cl_ord_id": intent.cl_ord_id,
+                            "status": "8", "note": "reconcile: ORDER_NOT_FOUND",
+                        }))?;
+                    } else {
+                        // Inny reject może dotyczyć NASZEGO 35=H (np. zły
+                        // tag), nie losu zlecenia — dryl 2026-07-17: taki
+                        // reject maskował zlecenie WYPEŁNIONE. Nie
+                        // rozstrzygamy: intencja zostaje niepewna, otwarcia
+                        // dalej zablokowane.
+                        println!(
+                            "  {} → reject 35=H ({text}) — NIE rozstrzygam; \
+                             sprawdź pozycje niżej i wyjaśnij ręcznie",
+                            intent.cl_ord_id
+                        );
+                        audit.append(json!({
+                            "event": "reconcile_reject", "cl_ord_id": intent.cl_ord_id,
+                            "text": text,
+                        }))?;
+                    }
                     break;
                 }
                 other => warn!("reconcile: ignoruję {other}"),
@@ -932,6 +997,64 @@ mod tests {
         assert_eq!(intents_on_day(audit, "2026-07-17"), 1);
         assert_eq!(intents_on_day(audit, "2026-07-16"), 1);
         assert_eq!(intents_on_day(audit, "2026-07-15"), 0);
+    }
+
+    /// ExecutionReport zbudowany prawdziwym enkoderem ramek FIX.
+    fn exec_report(fields: &[(u32, &str)]) -> RawMsg {
+        let body: Vec<(u32, String)> = fields
+            .iter()
+            .map(|(t, v)| (*t, v.to_string()))
+            .collect();
+        let frame = fix::msg::build("8", 7, "sender", "cServer", "TRADE", "TRADE", &body);
+        fix::msg::parse(&frame)
+    }
+
+    #[test]
+    fn partial_fill_nie_konczy_czekania_dopiero_status_terminalny() {
+        // 39=1 (partially filled) — czekamy dalej, pos_id już znany.
+        let partial = exec_report(&[(11, "ql-1"), (39, "1"), (150, "F"), (721, "555")]);
+        assert_eq!(
+            classify_exec(&partial, "ql-1"),
+            ExecStep::Progress {
+                status: "1".into(),
+                pos_id: Some("555".into()),
+                terminal: false,
+            }
+        );
+        // 39=2 (filled) — terminalny.
+        let filled = exec_report(&[(11, "ql-1"), (39, "2"), (150, "F"), (721, "555")]);
+        assert_eq!(
+            classify_exec(&filled, "ql-1"),
+            ExecStep::Progress {
+                status: "2".into(),
+                pos_id: Some("555".into()),
+                terminal: true,
+            }
+        );
+    }
+
+    #[test]
+    fn cudze_zlecenia_i_inne_typy_sa_ignorowane() {
+        let foreign = exec_report(&[(11, "ql-OBCE"), (39, "2")]);
+        assert_eq!(classify_exec(&foreign, "ql-1"), ExecStep::Ignored);
+        let heartbeat = fix::msg::parse(&fix::msg::build(
+            "0", 8, "sender", "cServer", "TRADE", "TRADE", &[],
+        ));
+        assert_eq!(classify_exec(&heartbeat, "ql-1"), ExecStep::Ignored);
+    }
+
+    #[test]
+    fn reject_sesyjny_przerywa_z_tekstem() {
+        let rej = fix::msg::parse(&fix::msg::build(
+            "3",
+            9,
+            "sender",
+            "cServer",
+            "TRADE",
+            "TRADE",
+            &[(58, "bad order".to_string())],
+        ));
+        assert_eq!(classify_exec(&rej, "ql-1"), ExecStep::Reject("bad order".into()));
     }
 
     #[test]
