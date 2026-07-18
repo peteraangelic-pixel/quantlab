@@ -282,6 +282,15 @@ ale nie bije benchmarków, a wybór λ na walidacji jest niestabilny.
 znana technika, która nie potrzebuje RL, lig ani sygnałów.** Raporty:
 `research/reports/b3/`, wpisy `b3_*` w experiments.jsonl.
 
+Dogrywka na życzenie użytkownika („przetestuj B na 10 latach"): kanon
+powtórzony na najdłuższej osi osiągalnej z kanonicznym stanem (2018–2026,
+42 545 barów; sygnał BTC ogranicza początek). **XAUUSD: mediana netto
+ujemna we WSZYSTKICH 4 oknach** (DSR ≤ 0.143) — „88% AL" z eksp. 13 było
+artefaktem okna 2024+. **BTCUSD: komórka znika całkowicie** — trening na
+2018–2020 nie formuje polityki short i B3 gra 0 transakcji w 3/4 okien;
+jedyne dodatnie okno to 13% ruchu always-long w hossie (beta). Dłuższy
+horyzont nie ujawnił przewagi — zdemaskował betę do końca.
+
 ## ⛔ Makro jako sygnał PROGNOSTYCZNY — OBALONE (`crossmarket.py`)
 
 Złoto vs FRED (2004–2026, ~5600 dni): korelacje **WSPÓŁBIEŻNE** silne i
