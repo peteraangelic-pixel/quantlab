@@ -26,6 +26,7 @@
 //!   runner <config.toml> reconcile
 
 mod agents;
+mod llm;
 mod report;
 mod safety;
 
@@ -195,6 +196,9 @@ struct AgentSlot {
     realized_net_usd: f64,
     round_trips: u32,
     halted: bool,
+    /// Symbol pozycji slotu (tryb llm). 0 = główny symbol sesji (trend).
+    symbol_id: i64,
+    symbol: String,
 }
 
 impl AgentSlot {
@@ -211,6 +215,8 @@ impl AgentSlot {
             realized_net_usd: 0.0,
             round_trips: 0,
             halted: false,
+            symbol_id: 0,
+            symbol: symbol.to_string(),
         }
     }
 
@@ -308,6 +314,8 @@ struct LiveState {
     unit_guard_done: bool,
     last_bid: f64,
     last_ask: f64,
+    /// Notowania wszystkich subskrybowanych symboli (tryb llm).
+    quotes: std::collections::HashMap<i64, (f64, f64)>,
     ticks: u64,
     max_open_positions: usize,
     max_daily_orders: usize,
@@ -324,8 +332,13 @@ impl LiveState {
                 let (net, unrealized) = match a.mode {
                     Mode::Paper => (a.book.equity(self.last_bid, self.last_ask), 0.0),
                     Mode::Live => {
-                        let mid = (self.last_bid + self.last_ask) / 2.0;
-                        let unreal = if a.position_units != 0.0 {
+                        let (b, k) = if a.symbol_id != 0 {
+                            self.quotes.get(&a.symbol_id).copied().unwrap_or((0.0, 0.0))
+                        } else {
+                            (self.last_bid, self.last_ask)
+                        };
+                        let mid = (b + k) / 2.0;
+                        let unreal = if a.position_units != 0.0 && mid > 0.0 {
                             (mid - a.entry_price) * a.position_units
                         } else {
                             0.0
@@ -340,6 +353,7 @@ impl LiveState {
                 json!({
                     "name": a.name,
                     "mode": if a.mode == Mode::Live { "live" } else { "paper" },
+                    "symbol": a.symbol,
                     "position_units": a.position(),
                     "trades": trades,
                     "net_usd": net,
@@ -363,10 +377,10 @@ impl LiveState {
         })
     }
 
-    fn open_gate(&mut self, qty: f64) -> Result<()> {
+    fn open_gate(&mut self, symbol: &str, qty: f64) -> Result<()> {
         ensure!(!self.halt_opens, "otwarcia zatrzymane: {}", self.halt_reason);
         safety::ensure_no_kill_switch()?;
-        safety::check_qty(&self.symbol, qty)?;
+        safety::check_qty(symbol, qty)?;
         let today = safety::today_utc();
         if today != self.daily_day {
             self.daily_day = today;
@@ -396,13 +410,16 @@ impl LiveState {
     ) -> Result<()> {
         let volume = safety::volume_cents(qty_units)?;
         let cl_ord_id = format!("qlr{}-{}", now_ms(), agent_idx);
+        let slot_symbol_id = self.agents[agent_idx].symbol_id;
+        let order_symbol_id = if slot_symbol_id != 0 { slot_symbol_id } else { self.symbol_id };
         let agent = &self.agents[agent_idx].name;
         self.audit.append(json!({
             "event": "intent",
             "agent": agent,
             "cl_ord_id": cl_ord_id,
             "kind": if kind == PendingKind::Open { "open" } else { "close" },
-            "symbol_id": self.symbol_id,
+            "symbol_id": order_symbol_id,
+            "symbol": self.agents[agent_idx].symbol,
             "side": if side_sign > 0.0 { "buy" } else { "sell" },
             "qty_units": qty_units,
             "volume": volume,
@@ -414,7 +431,7 @@ impl LiveState {
                 &ProtoOaNewOrderReq {
                     payload_type: None,
                     ctid_trader_account_id: self.account_id,
-                    symbol_id: self.symbol_id,
+                    symbol_id: order_symbol_id,
                     order_type: ProtoOaOrderType::Market as i32,
                     trade_side: if side_sign > 0.0 {
                         ProtoOaTradeSide::Buy as i32
@@ -465,7 +482,8 @@ impl LiveState {
             return Ok(());
         }
         if current == 0.0 && target != 0.0 {
-            if let Err(e) = self.open_gate(target.abs()) {
+            let sym = self.symbol.clone();
+            if let Err(e) = self.open_gate(&sym, target.abs()) {
                 // Bramka odmawia — to nie błąd sesji; logujemy i jedziemy.
                 info!("odmowa otwarcia ({}): {e:#}", self.agents[idx].name);
                 return Ok(());
@@ -488,6 +506,14 @@ impl LiveState {
     }
 
     async fn on_spot(&mut self, sender: &FrameSender, spot: &ProtoOaSpotEvent) -> Result<()> {
+        // Notowania wszystkich subskrybowanych symboli (tryb llm).
+        let q = self.quotes.entry(spot.symbol_id).or_insert((0.0, 0.0));
+        if let Some(b) = spot.bid {
+            q.0 = b as f64 / PRICE_SCALE;
+        }
+        if let Some(a) = spot.ask {
+            q.1 = a as f64 / PRICE_SCALE;
+        }
         if spot.symbol_id != self.symbol_id {
             return Ok(());
         }
@@ -690,9 +716,10 @@ struct Connected {
     symbol_id: i64,
 }
 
-/// Łączy, autoryzuje i subskrybuje spoty. ctid przez discovery:
-/// token → lista kont → dopasowanie po traderLogin LUB ctid, tylko demo.
-async fn connect_session(cfg: &Cfg) -> Result<Connected> {
+/// Auth bez subskrypcji: connect → app_auth → discovery ctid (token →
+/// lista kont → dopasowanie po traderLogin LUB ctid, tylko demo) →
+/// allowlista → account_auth.
+async fn connect_auth(cfg: &Cfg) -> Result<(CTraderSession, i64)> {
     let host = cfg.host.as_deref().context("brak `host` w configu")?;
     safety::check_host(host)?;
     let port = cfg.port.context("brak `port`")?;
@@ -724,7 +751,12 @@ async fn connect_session(cfg: &Cfg) -> Result<Connected> {
     );
     session.account_auth(access_token, ctid).await?;
     info!("zalogowano: ctid {ctid} (login {login}, demo)");
+    Ok((session, ctid))
+}
 
+/// Łączy, autoryzuje i subskrybuje spoty głównego symbolu.
+async fn connect_session(cfg: &Cfg) -> Result<Connected> {
+    let (mut session, ctid) = connect_auth(cfg).await?;
     let symbols = session.symbols_list(ctid).await?;
     let symbol_id = symbols
         .iter()
@@ -780,6 +812,7 @@ async fn run(cfg: Cfg, args: &[String]) -> Result<()> {
         unit_guard_done: false,
         last_bid: 0.0,
         last_ask: 0.0,
+        quotes: Default::default(),
         ticks: 0,
         max_open_positions: cfg.trader.max_open_positions,
         max_daily_orders: cfg.trader.max_daily_orders,
@@ -1019,8 +1052,9 @@ async fn flatten(cfg: &Cfg, st: &mut LiveState) -> Result<()> {
 /// FIX 35=H): każde znalezione dostaje outcome wg statusu serwera, każde
 /// nieznane — outcome "unknown" (nigdy nie dotarło). Na końcu wypisuje
 /// otwarte pozycje konta.
-async fn reconcile(cfg: Cfg) -> Result<()> {
-    let audit = Audit::open(&cfg.runner.audit_path)?;
+async fn reconcile(cfg: Cfg, args: &[String]) -> Result<()> {
+    let audit_path: String = arg_val(args, "--audit", cfg.runner.audit_path.clone())?;
+    let audit = Audit::open(&audit_path)?;
     let unresolved = safety::unresolved_intents(&audit.read());
     let conn = connect_session(&cfg).await?;
     let mut session = conn.session;
@@ -1082,12 +1116,609 @@ async fn reconcile(cfg: Cfg) -> Result<()> {
     Ok(())
 }
 
+// -------------------------------- arena LLM ---------------------------------
+
+/// Strategia pusta — sloty areny LLM nie reagują na ticki; decyzje
+/// przychodzą z rund modelu.
+struct Idle;
+impl Strategy for Idle {
+    fn on_tick(&mut self, _ts: i64, _bid: f64, _ask: f64, _pos: f64) -> Option<f64> {
+        None
+    }
+}
+
+/// Koszyk weekendowy areny (skan 2026-07-18): USD-krypto + kros BTCEUR.
+/// (nazwa, przelicznik waluty kwotowania na USD dla ksiąg kontroli).
+const ARENA_UNIVERSE: &[(&str, f64)] = &[
+    ("BTCUSD", 1.0),
+    ("ETHUSD", 1.0),
+    ("BNBUSD", 1.0),
+    ("BTCEUR", 1.08),
+    ("XRPUSD", 1.0),
+    ("SOLUSD", 1.0),
+];
+
+#[derive(Debug)]
+enum QueuedAction {
+    Open { symbol_ix: usize, sign: f64 },
+    Close { slot: usize },
+}
+
+fn arg_val<T: std::str::FromStr>(args: &[String], name: &str, default: T) -> Result<T>
+where
+    T::Err: std::fmt::Display,
+{
+    match args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)) {
+        Some(v) => v
+            .parse()
+            .map_err(|e| anyhow::anyhow!("{name}: niepoprawna wartość ({e})")),
+        None => Ok(default),
+    }
+}
+
+/// Arena LLM: model DECYDUJE o pozycjach live na koszyku krypto — patrz
+/// nagłówek llm.rs (autoryzowany eksperyment, kontrakt bezpieczeństwa
+/// runnera w mocy). Kontrole losowe decydują w tych samych rundach.
+#[allow(clippy::too_many_lines)]
+async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
+    let model: String = arg_val(args, "--model", String::new())?;
+    ensure!(!model.is_empty(), "arena wymaga --model <id z /v1/models>");
+    let duration_min: i64 = arg_val(args, "--duration-min", 25)?;
+    let max_pos: usize = arg_val(args, "--max-pos", 20)?;
+    let notional_usd: f64 = arg_val(args, "--notional-usd", 1000.0)?;
+    let interval_s: i64 = arg_val(args, "--interval-s", 25)?;
+    let audit_path: String = arg_val(args, "--audit", "data/llm_arena_audit.jsonl".to_string())?;
+    let stats_path: String = arg_val(args, "--stats", "data/llm_arena_stats.jsonl".to_string())?;
+
+    let audit = Audit::open(&audit_path)?;
+    let audit_text = audit.read();
+    let unresolved = safety::unresolved_intents(&audit_text);
+    ensure!(
+        unresolved.is_empty(),
+        "w audycie {} niepewnych zleceń — najpierw: runner <config> reconcile --audit {audit_path}",
+        unresolved.len()
+    );
+
+    // Sloty live + kontrole losowe (decydują w tych samych rundach).
+    let mut slots: Vec<AgentSlot> = (0..max_pos)
+        .map(|i| AgentSlot::new(&format!("llm_slot_{i:02}"), Mode::Live, Box::new(Idle), "LLM"))
+        .collect();
+    for s in &mut slots {
+        s.symbol = String::new();
+    }
+    let mut controls: Vec<llm::RoundControl> = (1..=3u64)
+        .map(|seed| llm::RoundControl::new(&format!("random_ctl_{seed}"), seed))
+        .collect();
+
+    let mut st = LiveState {
+        account_id: 0,
+        symbol_id: 0,
+        symbol: cfg.runner.symbol.clone(),
+        audit,
+        agents: slots.drain(..).collect(),
+        pending: None,
+        halt_opens: false,
+        halt_reason: String::new(),
+        daily_intents: safety::intents_on_day(&audit_text, &safety::today_utc()),
+        daily_day: safety::today_utc(),
+        open_positions: 0,
+        unit_guard_done: false,
+        last_bid: 0.0,
+        last_ask: 0.0,
+        quotes: Default::default(),
+        ticks: 0,
+        max_open_positions: cfg.trader.max_open_positions.max(max_pos),
+        // Arena: wiele modeli dziennie na wspólnym audycie — limit szerszy
+        // niż w trybie trend (demo = poligon, decyzja użytkownika).
+        max_daily_orders: cfg.trader.max_daily_orders.max(2000),
+        order_timeout_ms: cfg.runner.order_timeout_s * 1000,
+        session_start_ms: now_ms(),
+    };
+
+    let mut universe: Vec<llm::ArenaSymbol> = Vec::new();
+    let mut history: std::collections::HashMap<i64, Vec<(i64, f64)>> = Default::default();
+    let mut queue: std::collections::VecDeque<QueuedAction> = Default::default();
+    let mut decision_task: Option<tokio::task::JoinHandle<Result<String>>> = None;
+    let mut next_round_ms = 0i64;
+    let (mut rounds, mut ok_rounds, mut invalid_rounds, mut error_rounds) = (0u32, 0u32, 0u32, 0u32);
+    let mut action_counts: std::collections::HashMap<String, u32> = Default::default();
+    let deadline = now_ms() + duration_min * 60_000;
+    let mut last_sample_ms = 0i64;
+    let mut next_stats_ms = now_ms() + 300_000;
+    let mut reconnects = 0u32;
+
+    info!(
+        "ARENA LLM: model {model}, {} slotów, notional ~{notional_usd} USD/pozycję, \
+         runda co >= {interval_s} s, czas {duration_min} min",
+        st.agents.len()
+    );
+
+    'outer: loop {
+        let (mut session, ctid) = match connect_auth(&cfg).await {
+            Ok(x) => x,
+            Err(e) => {
+                reconnects += 1;
+                ensure!(reconnects <= 10, "połączenie nieosiągalne po 10 próbach: {e:#}");
+                warn!("łączenie nieudane ({e:#}) — próba {reconnects}/10 za 5 s");
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                continue;
+            }
+        };
+        st.account_id = ctid;
+
+        // Uniwersum: id z listy symboli + min_volume z detali (raz).
+        let symbols = session.symbols_list(ctid).await?;
+        if universe.is_empty() {
+            let mut ids = Vec::new();
+            for (name, quote_usd) in ARENA_UNIVERSE {
+                let id = symbols
+                    .iter()
+                    .find(|s| s.symbol_name.as_deref() == Some(*name))
+                    .map(|s| s.symbol_id)
+                    .with_context(|| format!("symbol {name} nieznany u brokera"))?;
+                ids.push(id);
+                universe.push(llm::ArenaSymbol {
+                    id,
+                    name: name.to_string(),
+                    qty: 0.0, // ustalimy z pierwszych notowań
+                    quote_usd: *quote_usd,
+                });
+            }
+            let details = session.symbols_by_id(ctid, ids).await?;
+            for d in &details {
+                if let Some(u) = universe.iter_mut().find(|u| u.id == d.symbol_id) {
+                    // qty policzymy przy pierwszej rundzie; tu tylko minimum.
+                    u.qty = d.min_volume.unwrap_or(1) as f64 / 100.0;
+                }
+            }
+        }
+        // Główny symbol sesji (dla stats/last_bid) = pierwszy z koszyka.
+        st.symbol_id = universe[0].id;
+        st.symbol = universe[0].name.clone();
+        session
+            .subscribe_spots(ctid, universe.iter().map(|u| u.id).collect())
+            .await?;
+        info!("subskrypcja koszyka: {:?}", universe.iter().map(|u| &u.name).collect::<Vec<_>>());
+
+        let sender = session.sender();
+        let hb = sender.clone();
+        let hb_task = tokio::spawn(async move {
+            let mut iv = tokio::time::interval(Duration::from_secs(10));
+            loop {
+                iv.tick().await;
+                if hb.heartbeat().await.is_err() {
+                    break;
+                }
+            }
+        });
+
+        let mut ticker = tokio::time::interval(Duration::from_millis(500));
+        let disconnect_reason: String;
+        loop {
+            tokio::select! {
+                ev = session.next_event() => match ev {
+                    Ok(Event::Spot(s)) => st.on_spot(&sender, &s).await?,
+                    Ok(Event::ExecutionEvent(e)) => st.on_exec(&e)?,
+                    Ok(Event::OrderError(e)) => st.on_order_error(&e)?,
+                    Ok(Event::Error(e)) => error!("błąd serwera {}: {:?}", e.error_code, e.description),
+                    Ok(Event::Heartbeat) => {}
+                    Ok(Event::Other(pt, _)) => tracing::debug!("ramka {pt}"),
+                    Err(e) => {
+                        disconnect_reason = format!("{e:#}");
+                        break;
+                    }
+                },
+                _ = ticker.tick() => {
+                    st.check_pending_timeout()?;
+                    let now = now_ms();
+
+                    // Próbki historii cen do promptu (co 30 s, ring 20).
+                    if now - last_sample_ms >= 30_000 {
+                        last_sample_ms = now;
+                        for u in &universe {
+                            if let Some(&(b, a)) = st.quotes.get(&u.id) {
+                                if b > 0.0 {
+                                    let h = history.entry(u.id).or_default();
+                                    h.push((now, (b + a) / 2.0));
+                                    if h.len() > 20 { h.remove(0); }
+                                }
+                            }
+                        }
+                    }
+
+                    // Wykonanie zakolejkowanych akcji (jedno zlecenie w locie).
+                    if st.pending.is_none() {
+                        if let Some(action) = queue.pop_front() {
+                            apply_action(&mut st, &sender, &universe, action).await?;
+                        }
+                    }
+
+                    // Nowa runda decyzyjna: brak taska, brak zaległych akcji.
+                    let quotes_ready = universe.iter().all(|u|
+                        st.quotes.get(&u.id).map(|q| q.0 > 0.0).unwrap_or(false));
+                    if decision_task.is_none() && queue.is_empty() && st.pending.is_none()
+                        && now >= next_round_ms && quotes_ready && now < deadline
+                    {
+                        // Wolumeny wg bieżących cen (cel: notional_usd).
+                        for u in &mut universe {
+                            let (b, a) = st.quotes[&u.id];
+                            let min_cents = (u.qty * 100.0).round().max(1.0) as i64;
+                            u.qty = llm::qty_for_notional(
+                                notional_usd, (b + a) / 2.0, u.quote_usd, min_cents);
+                        }
+                        let positions: Vec<llm::PromptPosition> = st.agents.iter().enumerate()
+                            .filter(|(_, a)| a.position_units != 0.0)
+                            .map(|(i, a)| {
+                                let (b, k) = st.quotes.get(&a.symbol_id).copied().unwrap_or((0.0, 0.0));
+                                let mid = (b + k) / 2.0;
+                                llm::PromptPosition {
+                                    slot: i,
+                                    symbol: a.symbol.clone(),
+                                    side: if a.position_units > 0.0 { "LONG" } else { "SHORT" },
+                                    qty: a.position_units.abs(),
+                                    entry: a.entry_price,
+                                    upnl_usd: if mid > 0.0 { (mid - a.entry_price) * a.position_units } else { 0.0 },
+                                }
+                            })
+                            .collect();
+                        let realized: f64 = st.agents.iter().map(|a| a.realized_net_usd).sum();
+                        let free = st.agents.iter().filter(|a| a.position_units == 0.0 && !a.halted).count();
+                        let hist_rel: std::collections::HashMap<i64, Vec<(i64, f64)>> = history.iter()
+                            .map(|(k, v)| (*k, v.iter().map(|(t, m)| (t - now, *m)).collect()))
+                            .collect();
+                        let (system, user) = llm::build_prompt(
+                            &universe, &hist_rel, &st.quotes, &positions,
+                            realized, (deadline - now) / 60_000, free);
+                        let (url, mdl) = (cfg.runner.llm_base_url.clone(), model.clone());
+                        decision_task = Some(tokio::spawn(async move {
+                            tokio::task::spawn_blocking(move || {
+                                report::llm_decide(&url, &mdl, &system, &user)
+                            }).await?
+                        }));
+                    }
+
+                    // Odbiór odpowiedzi modelu.
+                    if decision_task.as_ref().map(|t| t.is_finished()).unwrap_or(false) {
+                        let task = decision_task.take().unwrap();
+                        rounds += 1;
+                        next_round_ms = now + interval_s * 1000;
+                        let outcome = task.await;
+                        let parsed = match &outcome {
+                            Ok(Ok(text)) => llm::parse_decision(text)
+                                .map_err(|e| format!("{e:#}"))
+                                .map(|d| (d, text.clone())),
+                            Ok(Err(e)) => Err(format!("wywołanie LLM: {e:#}")),
+                            Err(e) => Err(format!("task: {e}")),
+                        };
+                        match parsed {
+                            Ok((decision, raw)) => {
+                                ok_rounds += 1;
+                                let label = match &decision {
+                                    llm::Decision::OpenLong(_) => "open_long",
+                                    llm::Decision::OpenShort(_) => "open_short",
+                                    llm::Decision::Close(_) => "close",
+                                    llm::Decision::CloseAll => "close_all",
+                                    llm::Decision::Hold => "hold",
+                                };
+                                *action_counts.entry(label.into()).or_default() += 1;
+                                info!("runda {rounds}: {decision:?}");
+                                st.audit.append(json!({
+                                    "event": "llm_decision", "model": model, "round": rounds,
+                                    "decision": format!("{decision:?}"),
+                                    "raw_tail": raw.chars().rev().take(200).collect::<String>()
+                                        .chars().rev().collect::<String>(),
+                                }))?;
+                                enqueue_decision(&mut queue, &st, &universe, decision);
+                            }
+                            Err(e) => {
+                                if outcome.is_ok() && matches!(&outcome, Ok(Ok(_))) {
+                                    invalid_rounds += 1;
+                                    warn!("runda {rounds}: odpowiedź bez decyzji ({e})");
+                                } else {
+                                    error_rounds += 1;
+                                    warn!("runda {rounds}: {e}");
+                                }
+                                st.audit.append(json!({
+                                    "event": "llm_round_failed", "model": model,
+                                    "round": rounds, "error": e,
+                                }))?;
+                            }
+                        }
+                        // Kontrole losowe dostają rundę zawsze, gdy model miał
+                        // szansę decydować — także gdy odpowiedź była nieważna.
+                        for c in &mut controls {
+                            c.round(&universe, &st.quotes, max_pos);
+                        }
+                    }
+
+                    if now >= next_stats_ms {
+                        next_stats_ms = now + 300_000;
+                        let ctl: Vec<Value> = controls.iter().map(|c| json!({
+                            "name": c.name, "net_usd": c.equity_usd(&universe, &st.quotes),
+                            "trades": c.trades(), "open": c.open.len(),
+                        })).collect();
+                        let snap = json!({
+                            "kind": "llm_arena_stats", "model": model,
+                            "rounds": rounds, "ok": ok_rounds,
+                            "invalid": invalid_rounds, "errors": error_rounds,
+                            "stats": st.stats(), "controls": ctl,
+                        });
+                        report::append_jsonl(&stats_path, snap)?;
+                        let llm_net: f64 = st.agents.iter().map(|a| a.realized_net_usd).sum();
+                        info!("arena: rundy {rounds} (ok {ok_rounds}), zrealizowane LLM {llm_net:+.2} USD");
+                    }
+                    if now >= deadline && decision_task.is_none() && queue.is_empty()
+                        && st.pending.is_none()
+                    {
+                        info!("upłynął czas areny");
+                        hb_task.abort();
+                        break 'outer;
+                    }
+                },
+                _ = tokio::signal::ctrl_c() => {
+                    info!("Ctrl+C — kończę arenę");
+                    hb_task.abort();
+                    break 'outer;
+                }
+            }
+        }
+        hb_task.abort();
+        if let Some(p) = st.pending.take() {
+            st.halt_opens = true;
+            st.halt_reason = format!("rozłączenie z zleceniem {} w locie", p.cl_ord_id);
+            st.agents[p.agent_idx].halted = true;
+            st.audit.append(json!({
+                "event": "uncertain", "cl_ord_id": p.cl_ord_id,
+                "note": format!("rozłączenie: {disconnect_reason}"),
+            }))?;
+        }
+        if let Some(t) = decision_task.take() {
+            t.abort();
+        }
+        reconnects += 1;
+        ensure!(reconnects <= 10, "sesja zrywana zbyt często ({disconnect_reason})");
+        warn!("rozłączono ({disconnect_reason}) — reconnect {reconnects}/10 za 5 s");
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+
+    if let Err(e) = flatten(&cfg, &mut st).await {
+        error!("spłaszczanie nieudane: {e:#} — uruchom: runner <config> reconcile --audit {audit_path}");
+    }
+
+    let llm_net: f64 = st.agents.iter().map(|a| a.realized_net_usd).sum();
+    let llm_trades: u32 = st.agents.iter().map(|a| a.round_trips * 2).sum();
+    let ctl_summary: Vec<Value> = controls.iter().map(|c| json!({
+        "name": c.name, "net_usd": c.equity_usd(&universe, &st.quotes),
+        "trades": c.trades(), "open_at_end": c.open.len(),
+    })).collect();
+    let session_min = (now_ms() - st.session_start_ms) / 60_000;
+    let entry = json!({
+        "kind": "llm_arena_session",
+        "model": model,
+        "duration_min": session_min,
+        "universe": universe.iter().map(|u| u.name.clone()).collect::<Vec<_>>(),
+        "notional_usd": notional_usd,
+        "max_pos": max_pos,
+        "rounds": rounds, "ok": ok_rounds, "invalid": invalid_rounds, "errors": error_rounds,
+        "actions": action_counts,
+        "llm_net_usd": llm_net,
+        "llm_trades": llm_trades,
+        "controls": ctl_summary,
+        "halt_opens": st.halt_opens,
+        "halt_reason": st.halt_reason,
+    });
+    report::append_jsonl(&cfg.runner.experiments_path, entry.clone())?;
+    println!("=== ARENA {model}: {session_min} min ===");
+    println!(
+        "rundy {rounds} (ok {ok_rounds}, nieważne {invalid_rounds}, błędy {error_rounds}), \
+         transakcje {llm_trades}, LLM net {llm_net:+.2} USD"
+    );
+    for c in &controls {
+        println!(
+            "  kontrola {}: net {:+.2} USD ({} transakcji)",
+            c.name,
+            c.equity_usd(&universe, &st.quotes),
+            c.trades()
+        );
+    }
+    if st.halt_opens {
+        println!("UWAGA: halt otwarć: {} — reconcile --audit {audit_path}", st.halt_reason);
+    }
+    Ok(())
+}
+
+/// Mapuje decyzję modelu na kolejkę zleceń (walidacja legalności tu,
+/// wykonanie w pętli przy wolnym slocie wysyłkowym).
+fn enqueue_decision(
+    queue: &mut std::collections::VecDeque<QueuedAction>,
+    st: &LiveState,
+    universe: &[llm::ArenaSymbol],
+    decision: llm::Decision,
+) {
+    match decision {
+        llm::Decision::OpenLong(sym) => {
+            if let Some(ix) = universe.iter().position(|u| u.name == sym) {
+                queue.push_back(QueuedAction::Open { symbol_ix: ix, sign: 1.0 });
+            } else {
+                warn!("model wskazał symbol spoza koszyka: {sym}");
+            }
+        }
+        llm::Decision::OpenShort(sym) => {
+            if let Some(ix) = universe.iter().position(|u| u.name == sym) {
+                queue.push_back(QueuedAction::Open { symbol_ix: ix, sign: -1.0 });
+            } else {
+                warn!("model wskazał symbol spoza koszyka: {sym}");
+            }
+        }
+        llm::Decision::Close(slot) => {
+            if slot < st.agents.len() && st.agents[slot].position_units != 0.0 {
+                queue.push_back(QueuedAction::Close { slot });
+            } else {
+                warn!("model zamyka nieistniejącą pozycję: slot {slot}");
+            }
+        }
+        llm::Decision::CloseAll => {
+            for (i, a) in st.agents.iter().enumerate() {
+                if a.position_units != 0.0 {
+                    queue.push_back(QueuedAction::Close { slot: i });
+                }
+            }
+        }
+        llm::Decision::Hold => {}
+    }
+}
+
+/// Wykonuje jedną zakolejkowaną akcję (wołane, gdy nic nie jest w locie).
+async fn apply_action(
+    st: &mut LiveState,
+    sender: &FrameSender,
+    universe: &[llm::ArenaSymbol],
+    action: QueuedAction,
+) -> Result<()> {
+    match action {
+        QueuedAction::Open { symbol_ix, sign } => {
+            let u = &universe[symbol_ix];
+            let Some(idx) = st
+                .agents
+                .iter()
+                .position(|a| a.position_units == 0.0 && !a.halted)
+            else {
+                info!("brak wolnych slotów — pomijam otwarcie {}", u.name);
+                return Ok(());
+            };
+            let (name, qty) = (u.name.clone(), u.qty);
+            if let Err(e) = st.open_gate(&name, qty) {
+                info!("odmowa otwarcia {name}: {e:#}");
+                return Ok(());
+            }
+            st.agents[idx].symbol = name;
+            st.agents[idx].symbol_id = u.id;
+            st.send_order(sender, idx, PendingKind::Open, sign, qty, None).await
+        }
+        QueuedAction::Close { slot } => {
+            let current = st.agents[slot].position_units;
+            if current == 0.0 {
+                return Ok(()); // wyścig: pozycja już zamknięta
+            }
+            let pos_id = st.agents[slot].position_id;
+            st.send_order(sender, slot, PendingKind::Close, -current.signum(), current.abs(), pos_id)
+                .await
+        }
+    }
+}
+
+// ---------------------------------- scan ------------------------------------
+
+/// Kandydaci na symbole weekendowe: nazwy zawierające ticker krypto.
+const CRYPTO_TOKENS: &[&str] = &[
+    "BTC", "ETH", "XRP", "LTC", "SOL", "ADA", "DOGE", "DOT", "BCH", "LINK", "XLM", "TRX", "BNB",
+    "AVAX", "MATIC", "SHIB", "UNI", "EOS", "ETC", "NEO", "XMR", "DASH", "ZEC", "ATOM", "ALGO",
+    "FIL", "NEAR", "APT", "ARB", "OP", "TON", "SUI", "PEPE",
+];
+
+fn is_crypto_candidate(name: &str) -> bool {
+    let up = name.to_uppercase();
+    CRYPTO_TOKENS.iter().any(|t| up.starts_with(t))
+}
+
+/// Skan weekendowy: które symbole faktycznie streamują TERAZ i z jakim
+/// spreadem. Wypisuje saldo konta, potem tabelę kandydatów po `listen_s`
+/// sekundach nasłuchu (ticki, mid, mediana spreadu w bp, min/step volume).
+async fn scan(cfg: Cfg, args: &[String]) -> Result<()> {
+    let listen_s: u64 = args
+        .iter()
+        .position(|a| a == "--listen-s")
+        .and_then(|i| args.get(i + 1))
+        .map(|v| v.parse())
+        .transpose()
+        .context("--listen-s wymaga liczby sekund")?
+        .unwrap_or(75);
+
+    let (mut session, ctid) = connect_auth(&cfg).await?;
+    let trader = session.trader(ctid).await?;
+    let digits = 2; // saldo w centach waluty depozytowej
+    println!(
+        "konto: saldo {:.2}, dźwignia 1:{}",
+        trader.balance as f64 / 10f64.powi(digits),
+        trader.leverage_in_cents.unwrap_or(0) / 100
+    );
+
+    let symbols = session.symbols_list(ctid).await?;
+    let mut cand: Vec<(i64, String)> = symbols
+        .iter()
+        .filter(|s| s.enabled != Some(false))
+        .filter_map(|s| {
+            s.symbol_name
+                .as_deref()
+                .filter(|n| is_crypto_candidate(n))
+                .map(|n| (s.symbol_id, n.to_string()))
+        })
+        .collect();
+    cand.sort_by(|a, b| a.1.cmp(&b.1));
+    println!("kandydatów krypto: {} (z {} symboli)", cand.len(), symbols.len());
+
+    let ids: Vec<i64> = cand.iter().map(|c| c.0).collect();
+    let details = session.symbols_by_id(ctid, ids.clone()).await?;
+    let mut minvol: std::collections::HashMap<i64, (i64, i64)> = Default::default();
+    for d in &details {
+        minvol.insert(d.symbol_id, (d.min_volume.unwrap_or(0), d.step_volume.unwrap_or(0)));
+    }
+
+    session.subscribe_spots(ctid, ids).await?;
+    let mut stats: std::collections::HashMap<i64, (u64, f64, f64, Vec<f64>)> = Default::default();
+    let deadline = now_ms() + (listen_s as i64) * 1000;
+    println!("nasłuch {listen_s} s…");
+    while now_ms() < deadline {
+        let ev = tokio::time::timeout(Duration::from_secs(5), session.next_event()).await;
+        let Ok(Ok(ev)) = ev else { continue };
+        if let Event::Spot(s) = ev {
+            let e = stats.entry(s.symbol_id).or_insert((0, 0.0, 0.0, Vec::new()));
+            if let Some(b) = s.bid {
+                e.1 = b as f64 / PRICE_SCALE;
+            }
+            if let Some(a) = s.ask {
+                e.2 = a as f64 / PRICE_SCALE;
+            }
+            if e.1 > 0.0 && e.2 > 0.0 {
+                e.0 += 1;
+                let mid = (e.1 + e.2) / 2.0;
+                e.3.push((e.2 - e.1) / mid * 10_000.0);
+            }
+        }
+    }
+
+    let mut rows: Vec<(String, i64, u64, f64, f64, i64, i64)> = Vec::new();
+    for (id, name) in &cand {
+        let Some((ticks, bid, ask, spreads)) = stats.get(id) else { continue };
+        if *ticks == 0 {
+            continue;
+        }
+        let mut sp = spreads.clone();
+        sp.sort_by(|a, b| a.total_cmp(b));
+        let med = sp[sp.len() / 2];
+        let (mv, sv) = minvol.get(id).copied().unwrap_or((0, 0));
+        rows.push((name.clone(), *id, *ticks, (bid + ask) / 2.0, med, mv, sv));
+    }
+    rows.sort_by(|a, b| b.2.cmp(&a.2));
+    println!(
+        "{:<12} {:>7} {:>6} {:>14} {:>10} {:>10} {:>10}",
+        "symbol", "id", "ticki", "mid", "spread_bp", "min_vol", "step_vol"
+    );
+    for (name, id, ticks, mid, med, mv, sv) in rows {
+        println!("{name:<12} {id:>7} {ticks:>6} {mid:>14.5} {med:>10.2} {mv:>10} {sv:>10}");
+    }
+    Ok(())
+}
+
 // ---------------------------------- main ------------------------------------
 
 fn usage() -> ! {
     eprintln!(
-        "użycie: runner <config.toml> <run|reconcile> [opcje]\n\
-         \n  run [--duration-min N] [--paper-only] [--no-flatten]\n  reconcile"
+        "użycie: runner <config.toml> <run|reconcile|scan|llm> [opcje]\n\
+         \n  run [--duration-min N] [--paper-only] [--no-flatten]\n  \
+         reconcile [--audit plik]\n  scan [--listen-s N]\n  \
+         llm --model <id> [--duration-min N] [--max-pos N] [--notional-usd F]\n      \
+         [--interval-s N] [--audit plik] [--stats plik]"
     );
     std::process::exit(2);
 }
@@ -1111,7 +1742,9 @@ async fn main() -> Result<()> {
     .context("parsowanie configu")?;
     match args[1].as_str() {
         "run" => run(cfg, &args[2..]).await,
-        "reconcile" => reconcile(cfg).await,
+        "reconcile" => reconcile(cfg, &args[2..]).await,
+        "scan" => scan(cfg, &args[2..]).await,
+        "llm" => run_llm(cfg, &args[2..]).await,
         _ => usage(),
     }
 }

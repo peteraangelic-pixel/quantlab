@@ -304,6 +304,42 @@ impl CTraderSession {
         .await
     }
 
+    /// Pełne detale symboli (min/step/max volume, digits, schedule) —
+    /// ProtoOASymbolByIdReq przyjmuje listę id.
+    pub async fn symbols_by_id(
+        &mut self,
+        account_id: i64,
+        symbol_ids: Vec<i64>,
+    ) -> Result<Vec<ProtoOaSymbol>> {
+        let res: ProtoOaSymbolByIdRes = self
+            .request(
+                ProtoOaPayloadType::ProtoOaSymbolByIdReq,
+                &ProtoOaSymbolByIdReq {
+                    payload_type: None,
+                    ctid_trader_account_id: account_id,
+                    symbol_id: symbol_ids,
+                },
+                ProtoOaPayloadType::ProtoOaSymbolByIdRes,
+            )
+            .await?;
+        Ok(res.symbol)
+    }
+
+    /// Dane konta (saldo w centach, dźwignia) — ProtoOATraderReq.
+    pub async fn trader(&mut self, account_id: i64) -> Result<ProtoOaTrader> {
+        let res: ProtoOaTraderRes = self
+            .request(
+                ProtoOaPayloadType::ProtoOaTraderReq,
+                &ProtoOaTraderReq {
+                    payload_type: None,
+                    ctid_trader_account_id: account_id,
+                },
+                ProtoOaPayloadType::ProtoOaTraderRes,
+            )
+            .await?;
+        Ok(res.trader)
+    }
+
     pub async fn subscribe_spots(&mut self, account_id: i64, symbol_ids: Vec<i64>) -> Result<()> {
         let _res: ProtoOaSubscribeSpotsRes = self
             .request(

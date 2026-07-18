@@ -89,6 +89,26 @@ pub fn llm_report(base_url: &str, model_hint: &str, stats: &Value) -> Result<Str
         .with_context(|| format!("niepoprawna odpowiedź LLM: {v}"))
 }
 
+/// Blokujące: jedna runda decyzyjna areny LLM — dokładny id modelu,
+/// duży budżet tokenów (modele "myślące" rozumują przed JSON-em).
+/// Zwraca surowy tekst odpowiedzi; parsowanie po stronie llm::parse_decision.
+pub fn llm_decide(base_url: &str, model: &str, system: &str, user: &str) -> Result<String> {
+    let body = json!({
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
+    });
+    let v = curl_json(&[&format!("{base_url}/v1/chat/completions")], Some(&body))?;
+    v["choices"][0]["message"]["content"]
+        .as_str()
+        .map(str::to_string)
+        .with_context(|| format!("niepoprawna odpowiedź LLM: {v}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

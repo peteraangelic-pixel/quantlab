@@ -46,7 +46,11 @@ pub fn max_qty(symbol: &str) -> Option<f64> {
         "XAUUSD" => 20.0,
         "EURUSD" | "USDJPY" => 100_000.0,
         "US500" | "NAS100" => 20.0,
-        "BTCUSD" => 0.5,
+        "BTCUSD" | "BTCEUR" => 0.5,
+        "ETHUSD" => 20.0,
+        "BNBUSD" => 60.0,
+        "SOLUSD" => 500.0,
+        "XRPUSD" => 30_000.0,
         "XTIUSD" => 100.0,
         _ => return None,
     })
