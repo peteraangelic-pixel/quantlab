@@ -1,0 +1,6 @@
+# Kanoniczny plik XAUUSD dla portu B3: bramka replikacji porównuje SHA-256
+# z manifestem arena.ai liczonym na bajtach LF — żadnych konwersji EOL.
+# (Pozostałe CSV w history/ mają manifest liczony na bajtach CRLF i na tej
+# maszynie autocrlf=true odtwarza je poprawnie; nie normalizujemy ich tutaj,
+# żeby nie podmieniać blobów 27 MB w jednym PR z badaniami.)
+research/data/history/xauusd-h1-bid-*.csv -text
