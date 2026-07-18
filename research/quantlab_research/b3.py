@@ -353,6 +353,28 @@ def run_strict_tournament(market: Market, seed: int, arm: Arm, test_start: int, 
     return TournamentResult(_median_metrics(results), results, finalists, validation_net)
 
 
+def slice_market(market: Market, start: int, stop: int) -> Market:
+    """Wytnij podokres. Wskaźniki (vol, mediana) liczone na PEŁNEJ historii
+    przed cięciem są przyczynowe, więc zachowują „rozgrzane" okna kroczące."""
+    return Market(
+        market.target,
+        market.signals,
+        market.index[start:stop],
+        market.state[start:stop],
+        market.forward_pnl[start:stop],
+        market.high_vol[start:stop],
+        market.inverse_vol_size[start:stop],
+        market.cost_round_turn,
+    )
+
+
+def market_from_date(market: Market, start_date: str) -> Market:
+    start = int(market.index.searchsorted(pd.Timestamp(start_date, tz="UTC")))
+    if len(market.state) - start < 1_000:
+        raise ValueError(f"Po {start_date} zostaje {len(market.state) - start} barów — za mało")
+    return slice_market(market, start, len(market.state))
+
+
 def fixed_policy(action_index: int) -> np.ndarray:
     q = np.zeros((16, N_ACTIONS))
     q[:, action_index] = 1.0
@@ -417,10 +439,12 @@ CANON_WINDOWS = {
 }
 
 
-def _canon_cell(args: tuple[str, str, int, str, tuple[tuple[str, str], ...] | None]) -> dict:
-    target, window_name, seed, arm_name, files_items = args
+def _canon_cell(args: tuple[str, str, int, str, tuple[tuple[str, str], ...] | None, str | None]) -> dict:
+    target, window_name, seed, arm_name, files_items, start_date = args
     files = {name: Path(path) for name, path in files_items} if files_items else DEFAULT_FILES
     market = prepare_market(target, files)
+    if start_date:
+        market = market_from_date(market, start_date)
     n = len(market.state)
     f_q1, f_half, f_end = CANON_WINDOWS[window_name]
     q1, half, end = int(n * f_q1), int(n * f_half), int(n * f_end)
@@ -453,9 +477,12 @@ def run_canon(
     out_path: Path,
     files: dict[str, Path] | None = None,
     n_trials: int = N_TRIALS_FAMILY,
+    start_date: str | None = None,
 ) -> dict:
     files = files or DEFAULT_FILES
     market = prepare_market(target, files)
+    if start_date:
+        market = market_from_date(market, start_date)
     n = len(market.state)
     windows = {}
     for name, (f_q1, f_half, f_end) in CANON_WINDOWS.items():
@@ -470,7 +497,7 @@ def run_canon(
             "vol_al_continuous_costed": vol_targeted_al(market, half, end, continuous=True, charge_rebalances=True).__dict__,
         }
     files_items = tuple((name, str(path)) for name, path in files.items()) if files is not DEFAULT_FILES else None
-    jobs = [(target, window, seed, arm, files_items) for window in CANON_WINDOWS for seed in seeds for arm in arms]
+    jobs = [(target, window, seed, arm, files_items, start_date) for window in CANON_WINDOWS for seed in seeds for arm in arms]
     if workers > 1:
         with ProcessPoolExecutor(max_workers=workers) as pool:
             cells = list(pool.map(_canon_cell, jobs))
@@ -637,6 +664,7 @@ def cli() -> None:
     canon.add_argument("--arms", default="b3")
     canon.add_argument("--workers", type=int, default=8)
     canon.add_argument("--xauusd-file", default=None, help="podmiana pliku XAUUSD (np. długa historia 2004-2026)")
+    canon.add_argument("--start-date", default=None, help="utnij oś do barów od tej daty (np. 2026-01-01)")
     canon.add_argument("--n-trials", type=int, default=N_TRIALS_FAMILY)
     canon.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "reports" / "b3" / "canon.json"))
 
@@ -669,7 +697,7 @@ def cli() -> None:
         files = dict(DEFAULT_FILES)
         if args.xauusd_file:
             files["XAUUSD"] = Path(args.xauusd_file)
-        payload = run_canon(args.target, seeds, arms, args.workers, Path(args.out), files, args.n_trials)
+        payload = run_canon(args.target, seeds, arms, args.workers, Path(args.out), files, args.n_trials, args.start_date)
         for window, bench in payload["benchmarks"].items():
             print(f"[{window}] OOS {bench['oos_start']}..{bench['oos_end']} AL {bench['always_long']['net']:+.2f} "
                   f"AS {bench['always_short']['net']:+.2f} FLAT {bench['always_flat']['net']:+.2f}")
