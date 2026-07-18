@@ -18,14 +18,17 @@ Plan etapów: [docs/ROADMAP.md](docs/ROADMAP.md).
 ```
 proto/            definicje protobuf cTrader Open API (Spotware, Apache-2.0)
 crates/ctrader    biblioteka: TLS, framing, autoryzacja, subskrypcja spotów
-crates/fix        klient FIX (sesja QUOTE) — działa bez KYC
-crates/recorder   binarka: nagrywa ticki wybranych symboli do Parquet (rotacja co godzinę)
+crates/fix        klient FIX (sesje QUOTE i TRADE) — działa bez KYC
+crates/recorder   binarka: nagrywa ticki do Parquet (rotacja co godzinę); bin/backfill (trendbary Open API)
+crates/trader     CLI zleceń przez FIX TRADE (harness testowy wykonania)
+crates/runner     agenci NA ŻYWO przez Open API (kanoniczny silnik): trend + arena LLM
 config/           recorder.example.toml → skopiuj jako recorder.toml (gitignored)
 ops/              autostart recordera + synchronizacja NTP + procedury (README)
 docs/             DECISIONS.md (decyzje + WERDYKTY empiryczne), ROADMAP.md
 research/         środowisko Python (polars, pandas, lightgbm, statsmodels, …)
   quantlab_research/  backtest, arena, features, sanity, crossmarket, events,
-                      textfeatures, deflated_sharpe, reselection, coach, …
+                      textfeatures, deflated_sharpe, reselection, vol_windows,
+                      instrument_ranking, run_stage2_verdict, reward_training, …
   tests/              pytest (>100 testów)
   data_cache/         snapshoty FRED (zacommitowane — powtarzalność offline)
   data/events/        daty FOMC/CPI; data/history/ — H1 6 symboli 2015–2026

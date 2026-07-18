@@ -88,9 +88,12 @@ Zrobione: `crossmarket.py` (lead-lag + Granger vs FRED), `fred.py` (8 serii
 w `research/data_cache/`), `events.py` (event study FOMC/CPI + blackout_mask,
 daty w `research/data/events/`), `textfeatures.py` (text→feature z kontrolą
 słownikową). **Wynik badawczy: makro to cechy REŻIMOWE, nie prognostyczne**
-(DECISIONS.md → Werdykty). Do zrobienia: ingest TEKSTÓW komunikatów FOMC
-i walidacja text→feature walk-forwardem; okna zmienności per instrument
-(Eksp. 7) jako blackout/model kosztów — **najmocniejszy trop projektu**.
+(DECISIONS.md → Werdykty). Domknięte 2026-07-17: ingest tekstów FOMC
+(`fomc_texts.py`, 32 komunikaty) + walidacja text→feature — ani słownik,
+ani lokalny LLM (~7.5B) NIE dają sygnału KIERUNKOWEGO na złocie
+(DECISIONS.md → Werdykty); stance/uncertainty zostają jako cechy reżimowe,
+nie predyktor. Otwarty trop: okna zmienności per instrument (Eksp. 7)
+jako blackout/model kosztów — **najmocniejszy trop projektu**.
 
 ## Etap 4 — Odkrywanie strategii (ewolucja offline)
 Symboliczna regresja cech (GP) + CMA-ES/MAP-Elites nad parametrami
@@ -104,7 +107,10 @@ odwaga/cierpliwość = przyszłe osie behawioralne MAP-Elites).
 powtórz" generuje rosnące krzywe NIEZALEŻNIE od obecności sygnału (dowód:
 DECISIONS.md → „AI-trener" — trener idealny na czystym szumie „poprawił"
 boty najlepiej ze wszystkich). Ewolucja bez deflated Sharpe i kontroli
-na szumie produkuje wyłącznie przeuczenie.
+na szumie produkuje wyłącznie przeuczenie. Potwierdzone wprost 2026-07-18
+(`reward_training.py`): ewolucja nagradzana zyskiem +12 492 USD na
+treningu → −5 935 USD OOS (gorzej niż ślepe szukanie), a na szumie bez
+sygnału „poprawiała się" jeszcze bardziej (DECISIONS.md → Werdykty).
 
 ## Etap 5 — Wykonanie (Rust) + demo
 Rozszerzenie crates/ctrader o zlecenia (ProtoOANewOrderReq, 2106) i
@@ -130,6 +136,16 @@ papierowe bliźniaki i kontrole losowe — jeden proces, ten sam strumień.
 Raport okresowy przez LLM (LM Studio, tylko opis — zero decyzji). Smoke
 live przeszedł (10 round-tripów BTCUSD, live vs paper-twin −10.71 vs
 −10.70 USD → poślizg demo ≈ 0); wyniki sesji → research/experiments.jsonl.
+
+Dołożone 2026-07-18: testy awarii tradera (`crates/trader`, KROK C) —
+wykryły i naprawiły realny bug reconcile (35=H z tagiem 55 = reject
+maskujący zlecenie WYPEŁNIONE; fix: 35=H tylko ClOrdID, tylko
+ORDER_NOT_FOUND rozwiązuje jako niewysłane); wstrzykiwanie awarii
+`QL_CHAOS`. Backfill luk demo-feedu przez Open API
+(`crates/recorder/src/bin/backfill.rs`, ProtoOAGetTrendbarsReq).
+Arena LLM na żywo (`runner llm`, autoryzowany wyjątek) — 7 modeli LM
+Studio na koszyku krypto: żaden nie zarobił po kosztach (DECISIONS.md
+→ Werdykty). Kanoniczny status wykonania: parytet live vs paper ≈ 0.
 
 ## Etap 6 — Mikro-live
 Minimalny wolumen na rachunku realnym. Porównanie poślizgu i wypełnień
