@@ -23,10 +23,34 @@ pub enum Decision {
     Hold,
 }
 
-/// Wyciąga decyzję z odpowiedzi modelu: tnie bloki myślenia i szuka
-/// pierwszego obiektu JSON z polem "action". Wszystko inne = błąd
+/// Maksimum akcji w jednej rundzie (paczka {"actions":[...]}).
+pub const MAX_ACTIONS_PER_ROUND: usize = 5;
+
+fn decision_from_value(v: &Value) -> Result<Decision> {
+    let action = v["action"].as_str().context("brak pola action")?;
+    let symbol = || {
+        v["symbol"]
+            .as_str()
+            .map(|s| s.to_uppercase().replace('/', ""))
+            .context("brak pola symbol przy open")
+    };
+    Ok(match action {
+        "open_long" => Decision::OpenLong(symbol()?),
+        "open_short" => Decision::OpenShort(symbol()?),
+        "close" => Decision::Close(
+            v["slot"].as_u64().context("close wymaga pola slot (liczba)")? as usize,
+        ),
+        "close_all" => Decision::CloseAll,
+        "hold" => Decision::Hold,
+        other => bail!("nieznana akcja: {other}"),
+    })
+}
+
+/// Wyciąga decyzje z odpowiedzi modelu: tnie bloki myślenia i szuka
+/// pierwszego obiektu JSON — pojedynczej akcji ALBO paczki
+/// {"actions":[...]} (maks MAX_ACTIONS_PER_ROUND). Wszystko inne = błąd
 /// (liczony jako runda nieważna, NIE jako hold).
-pub fn parse_decision(text: &str) -> Result<Decision> {
+pub fn parse_decisions(text: &str) -> Result<Vec<Decision>> {
     let mut t = text;
     // Modele "myślące" opakowują rozumowanie w <think>…</think>.
     if let Some(end) = t.rfind("</think>") {
@@ -53,23 +77,15 @@ pub fn parse_decision(text: &str) -> Result<Decision> {
     let end = end.context("niedomknięty JSON w odpowiedzi")?;
     let v: Value = serde_json::from_str(&t[start..end])
         .with_context(|| format!("niepoprawny JSON: {}", &t[start..end]))?;
-    let action = v["action"].as_str().context("brak pola action")?;
-    let symbol = || {
-        v["symbol"]
-            .as_str()
-            .map(|s| s.to_uppercase().replace('/', ""))
-            .context("brak pola symbol przy open")
-    };
-    Ok(match action {
-        "open_long" => Decision::OpenLong(symbol()?),
-        "open_short" => Decision::OpenShort(symbol()?),
-        "close" => Decision::Close(
-            v["slot"].as_u64().context("close wymaga pola slot (liczba)")? as usize,
-        ),
-        "close_all" => Decision::CloseAll,
-        "hold" => Decision::Hold,
-        other => bail!("nieznana akcja: {other}"),
-    })
+    if let Some(arr) = v["actions"].as_array() {
+        anyhow::ensure!(!arr.is_empty(), "pusta paczka actions");
+        arr.iter()
+            .take(MAX_ACTIONS_PER_ROUND)
+            .map(decision_from_value)
+            .collect()
+    } else {
+        Ok(vec![decision_from_value(&v)?])
+    }
 }
 
 /// Symbol koszyka z wolumenem otwarcia dobranym do celu notional.
@@ -116,13 +132,18 @@ pub fn build_prompt(
 ) -> (String, String) {
     let system = "Jesteś agentem tradingowym w eksperymencie badawczym na koncie DEMO. \
                   Grasz na koszyku kryptowalut. Twoim celem jest maksymalny zysk netto \
-                  w USD do końca sesji. Odpowiadasz WYŁĄCZNIE jednym obiektem JSON, bez \
-                  żadnego tekstu wokół. Dozwolone odpowiedzi:\n\
+                  w USD do końca sesji. Możesz trzymać WIELE pozycji jednocześnie, na \
+                  różnych symbolach i w różnych kierunkach — dywersyfikacja i \
+                  piramidowanie są dozwolone. Odpowiadasz WYŁĄCZNIE jednym obiektem \
+                  JSON, bez żadnego tekstu wokół. Pojedyncza akcja:\n\
                   {\"action\":\"open_long\",\"symbol\":\"BTCUSD\"}\n\
                   {\"action\":\"open_short\",\"symbol\":\"ETHUSD\"}\n\
                   {\"action\":\"close\",\"slot\":3}\n\
                   {\"action\":\"close_all\"}\n\
-                  {\"action\":\"hold\"}"
+                  {\"action\":\"hold\"}\n\
+                  albo paczka kilku akcji naraz (maks 5):\n\
+                  {\"actions\":[{\"action\":\"open_long\",\"symbol\":\"BTCUSD\"},\
+                  {\"action\":\"open_short\",\"symbol\":\"SOLUSD\"}]}"
         .to_string();
 
     let mut user = String::new();
@@ -204,24 +225,41 @@ impl RoundControl {
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
-    /// Jedna runda: losuje legalną akcję i księguje. `max_pos` jak u LLM.
-    pub fn round(
+    /// Lustrzana runda: wykonuje `k` LOSOWYCH legalnych akcji — tyle samo,
+    /// ile model faktycznie zakolejkował w tej rundzie (ten sam budżet
+    /// obrotu; hold modelu = k 0 = kontrola też nic nie robi).
+    pub fn act_n(
+        &mut self,
+        universe: &[ArenaSymbol],
+        quotes: &std::collections::HashMap<i64, (f64, f64)>,
+        max_pos: usize,
+        k: usize,
+    ) {
+        self.rounds += 1;
+        for _ in 0..k {
+            self.act_once(universe, quotes, max_pos);
+        }
+    }
+
+    fn act_once(
         &mut self,
         universe: &[ArenaSymbol],
         quotes: &std::collections::HashMap<i64, (f64, f64)>,
         max_pos: usize,
     ) {
-        self.rounds += 1;
         let can_open = self.open.len() < max_pos;
         let can_close = !self.open.is_empty();
-        // Przestrzeń akcji jak u LLM: hold / open_long / open_short / close.
-        let mut actions: Vec<u8> = vec![0];
+        // Przestrzeń akcji obrotowych jak u LLM: open_long / open_short / close.
+        let mut actions: Vec<u8> = Vec::new();
         if can_open {
             actions.push(1);
             actions.push(2);
         }
         if can_close {
             actions.push(3);
+        }
+        if actions.is_empty() {
+            return;
         }
         let a = actions[(self.next_u64() % actions.len() as u64) as usize];
         match a {
@@ -280,30 +318,60 @@ mod tests {
     #[test]
     fn parse_czysty_json_i_warianty() {
         assert_eq!(
-            parse_decision(r#"{"action":"open_long","symbol":"btcusd"}"#).unwrap(),
-            Decision::OpenLong("BTCUSD".into())
+            parse_decisions(r#"{"action":"open_long","symbol":"btcusd"}"#).unwrap(),
+            vec![Decision::OpenLong("BTCUSD".into())]
         );
         assert_eq!(
-            parse_decision("```json\n{\"action\":\"close\",\"slot\":3}\n```").unwrap(),
-            Decision::Close(3)
+            parse_decisions("```json\n{\"action\":\"close\",\"slot\":3}\n```").unwrap(),
+            vec![Decision::Close(3)]
         );
-        assert_eq!(parse_decision(r#"{"action":"hold"}"#).unwrap(), Decision::Hold);
-        assert_eq!(parse_decision(r#"{"action":"close_all"}"#).unwrap(), Decision::CloseAll);
+        assert_eq!(parse_decisions(r#"{"action":"hold"}"#).unwrap(), vec![Decision::Hold]);
+        assert_eq!(
+            parse_decisions(r#"{"action":"close_all"}"#).unwrap(),
+            vec![Decision::CloseAll]
+        );
+    }
+
+    #[test]
+    fn parse_paczka_akcji_z_limitem() {
+        let t = r#"{"actions":[
+            {"action":"open_long","symbol":"BTCUSD"},
+            {"action":"open_short","symbol":"SOLUSD"},
+            {"action":"close","slot":1}]}"#;
+        assert_eq!(
+            parse_decisions(t).unwrap(),
+            vec![
+                Decision::OpenLong("BTCUSD".into()),
+                Decision::OpenShort("SOLUSD".into()),
+                Decision::Close(1),
+            ]
+        );
+        // Ponad MAX_ACTIONS_PER_ROUND jest przycinane.
+        let many = format!(
+            r#"{{"actions":[{}]}}"#,
+            std::iter::repeat(r#"{"action":"open_long","symbol":"BTCUSD"}"#)
+                .take(9)
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        assert_eq!(parse_decisions(&many).unwrap().len(), MAX_ACTIONS_PER_ROUND);
+        // Jedna zła akcja w paczce psuje całą rundę (bez cichych połówek).
+        assert!(parse_decisions(r#"{"actions":[{"action":"open_long"}]}"#).is_err());
     }
 
     #[test]
     fn parse_tnie_blok_myslenia() {
         let t = "<think>{\"action\":\"open_long\"} rozważam…</think>\n\
                  {\"action\":\"open_short\",\"symbol\":\"ETH/USD\"}";
-        assert_eq!(parse_decision(t).unwrap(), Decision::OpenShort("ETHUSD".into()));
+        assert_eq!(parse_decisions(t).unwrap(), vec![Decision::OpenShort("ETHUSD".into())]);
     }
 
     #[test]
     fn parse_smieci_to_blad_nie_hold() {
-        assert!(parse_decision("kupuję bitcoina!").is_err());
-        assert!(parse_decision(r#"{"action":"buy"}"#).is_err());
-        assert!(parse_decision(r#"{"action":"open_long"}"#).is_err(), "open bez symbolu");
-        assert!(parse_decision(r#"{"action":"close"}"#).is_err(), "close bez slotu");
+        assert!(parse_decisions("kupuję bitcoina!").is_err());
+        assert!(parse_decisions(r#"{"action":"buy"}"#).is_err());
+        assert!(parse_decisions(r#"{"action":"open_long"}"#).is_err(), "open bez symbolu");
+        assert!(parse_decisions(r#"{"action":"close"}"#).is_err(), "close bez slotu");
     }
 
     #[test]
@@ -329,8 +397,8 @@ mod tests {
         let mut c1 = RoundControl::new("c", 7);
         let mut c2 = RoundControl::new("c", 7);
         for _ in 0..200 {
-            c1.round(&uni, &quotes, 3);
-            c2.round(&uni, &quotes, 3);
+            c1.act_n(&uni, &quotes, 3, 1);
+            c2.act_n(&uni, &quotes, 3, 1);
         }
         assert!(c1.open.len() <= 3, "limit pozycji przestrzegany");
         assert_eq!(c1.open.len(), c2.open.len(), "ten sam seed = ta sama trajektoria");

@@ -1384,31 +1384,42 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
                         next_round_ms = now + interval_s * 1000;
                         let outcome = task.await;
                         let parsed = match &outcome {
-                            Ok(Ok(text)) => llm::parse_decision(text)
+                            Ok(Ok(text)) => llm::parse_decisions(text)
                                 .map_err(|e| format!("{e:#}"))
                                 .map(|d| (d, text.clone())),
                             Ok(Err(e)) => Err(format!("wywołanie LLM: {e:#}")),
                             Err(e) => Err(format!("task: {e}")),
                         };
                         match parsed {
-                            Ok((decision, raw)) => {
+                            Ok((decisions, raw)) => {
                                 ok_rounds += 1;
-                                let label = match &decision {
-                                    llm::Decision::OpenLong(_) => "open_long",
-                                    llm::Decision::OpenShort(_) => "open_short",
-                                    llm::Decision::Close(_) => "close",
-                                    llm::Decision::CloseAll => "close_all",
-                                    llm::Decision::Hold => "hold",
-                                };
-                                *action_counts.entry(label.into()).or_default() += 1;
-                                info!("runda {rounds}: {decision:?}");
+                                for decision in &decisions {
+                                    let label = match decision {
+                                        llm::Decision::OpenLong(_) => "open_long",
+                                        llm::Decision::OpenShort(_) => "open_short",
+                                        llm::Decision::Close(_) => "close",
+                                        llm::Decision::CloseAll => "close_all",
+                                        llm::Decision::Hold => "hold",
+                                    };
+                                    *action_counts.entry(label.into()).or_default() += 1;
+                                }
+                                info!("runda {rounds}: {decisions:?}");
                                 st.audit.append(json!({
                                     "event": "llm_decision", "model": model, "round": rounds,
-                                    "decision": format!("{decision:?}"),
+                                    "decision": format!("{decisions:?}"),
                                     "raw_tail": raw.chars().rev().take(200).collect::<String>()
                                         .chars().rev().collect::<String>(),
                                 }))?;
-                                enqueue_decision(&mut queue, &st, &universe, decision);
+                                let before = queue.len();
+                                for decision in decisions {
+                                    enqueue_decision(&mut queue, &st, &universe, decision);
+                                }
+                                // Kontrole wykonują TYLE SAMO akcji obrotowych,
+                                // ile model faktycznie zakolejkował (hold = 0).
+                                let k = queue.len() - before;
+                                for c in &mut controls {
+                                    c.act_n(&universe, &st.quotes, max_pos, k);
+                                }
                             }
                             Err(e) => {
                                 if outcome.is_ok() && matches!(&outcome, Ok(Ok(_))) {
@@ -1423,11 +1434,6 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
                                     "round": rounds, "error": e,
                                 }))?;
                             }
-                        }
-                        // Kontrole losowe dostają rundę zawsze, gdy model miał
-                        // szansę decydować — także gdy odpowiedź była nieważna.
-                        for c in &mut controls {
-                            c.round(&universe, &st.quotes, max_pos);
                         }
                     }
 

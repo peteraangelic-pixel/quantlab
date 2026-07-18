@@ -193,6 +193,22 @@ statystyka ekstremów. `run_dsr_demo.py` pokazuje to ilościowo: surowy Sharpe
 najlepszego rośnie z N (0.16 → 0.29), próg SR* rośnie razem z nim, DSR
 zostaje ~0.5. **Selekcja wyłącznie przez walk-forward + deflated Sharpe.**
 
+## ⛔ LLM jako decydent handlowy NA ŻYWO — BRAK przewagi (2026-07-18)
+
+Autoryzowany przez użytkownika wyjątek od zasady „LLM nie decyduje":
+7 lokalnych modeli (270M–27B, LM Studio) grało po ~25 min na żywo na
+koncie demo (koszyk 6 krypto, do 20 pozycji, kontrole losowe lustrzane
+1:1 wg liczby akcji). Wynik (`runner llm`, wpisy `llm_arena_*` w
+experiments.jsonl): **żaden model nie zarobił po kosztach**; jedyny
+nieujemny wynik (+0.02) miał model, który przez timeouty wykonał
+1 transakcję. Strata skaluje się z INTENSYWNOŚCIĄ handlu (54 trx → −78;
+2 trx → −0.76), nie z rozmiarem modelu. Ciekawostka: modele 4B biły
+własne kontrole losowe, bo częściej wybierały najtańszy symbol (BTCUSD
+2.4 bp vs SOL/XRP ~50 bp) — **rozumieją koszty, nie przewidują kierunku**.
+Modele „myślące" ≥9B na 8 GB VRAM nie mieszczą się w 180 s/decyzję.
+Zasada „LLM raportuje, nie decyduje" wraca w mocy; ewentualny powrót
+tylko z nowym źródłem sygnału (jak każdy wpis w tej sekcji).
+
 ## ⛔ Selekcja walk-forward trend_followerów na własnych tickach — BRAK sygnału (2026-07-18)
 
 Formalny werdykt Etapu 2 (`run_stage2_verdict.py`, kryteria ex ante w
