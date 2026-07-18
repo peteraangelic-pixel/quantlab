@@ -509,6 +509,17 @@ def run_battery(
 ) -> dict:
     cost_rt = DEFAULT_COSTS[symbol] if cost_rt is None else cost_rt
     df = load_m1(data_dir, symbol)
+    return run_battery_df(df, symbol, cost_rt, windows, cost_mults, seeds)
+
+
+def run_battery_df(
+    df: pd.DataFrame,
+    symbol: str,
+    cost_rt: float,
+    windows: Iterable[int] = (90, 60, 120),
+    cost_mults: Iterable[float] = (1.0, 2.0),
+    seeds: Iterable[int] = CANON_SEEDS,
+) -> dict:
     sessions = split_sessions(df)
     halves = split_halves(sessions)
     out: dict = {
