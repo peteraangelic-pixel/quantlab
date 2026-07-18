@@ -63,7 +63,26 @@ gorszy maxDD. XAUUSD, 5 seedów (mediany):
 
 Predykcje ex ante potwierdzone 3/3.
 
-## 4. Reprodukcja
+## 4. Dogrywka: długi horyzont 2018–2026 (pomysł użytkownika „10 lat")
+
+Najdłuższa oś osiągalna z kanonicznym stanem (BTC-sygnał ogranicza od
+2018): 42 545 barów H1, XAUUSD z gold-ai-trader `xauusd_h1_bid.csv`
+(2004–2026, SHA-256 w JSON), 8 seedów, te same 4 okna frakcyjne,
+DSR n_trials=72. Prereg: `b3_longspan_hypothesis`.
+
+- **XAUUSD: mediana netto UJEMNA we wszystkich oknach** (−1323 / −426 /
+  −151 / −1164; DSR ≤ 0.143). „88% benchmarku" z eksp. 13 było
+  artefaktem okna 2024+ — na 8.4 roku B3 po prostu traci.
+- **BTCUSD: komórka z eksp. 14 znika całkowicie** — przy treningu na
+  2018–2020 (chop+hossa) polityka short się nie formuje i B3 gra
+  **0 transakcji** w 3/4 okien. Jedyne dodatnie okno (OOS od 2020-07:
+  +9197, 8/8, DSR 0.502 granicznie) to 13% ruchu always-long (+69 850)
+  w hossie — beta, nie timing; koszt 2× tnie do +3837.
+
+Werdykt: dłuższy horyzont nie ujawnia przewagi — demaskuje betę reżimu
+treningowego do końca. Pliki: `longspan_xauusd.json`, `longspan_btcusd.json`.
+
+## 5. Reprodukcja
 
 ```powershell
 $env:PYTHONPATH = "<repo>\research"; $env:PYTHONUTF8 = "1"

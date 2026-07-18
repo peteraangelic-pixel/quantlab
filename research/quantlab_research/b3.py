@@ -417,9 +417,10 @@ CANON_WINDOWS = {
 }
 
 
-def _canon_cell(args: tuple[str, str, int, str]) -> dict:
-    target, window_name, seed, arm_name = args
-    market = prepare_market(target)
+def _canon_cell(args: tuple[str, str, int, str, tuple[tuple[str, str], ...] | None]) -> dict:
+    target, window_name, seed, arm_name, files_items = args
+    files = {name: Path(path) for name, path in files_items} if files_items else DEFAULT_FILES
+    market = prepare_market(target, files)
     n = len(market.state)
     f_q1, f_half, f_end = CANON_WINDOWS[window_name]
     q1, half, end = int(n * f_q1), int(n * f_half), int(n * f_end)
@@ -444,8 +445,17 @@ def _canon_cell(args: tuple[str, str, int, str]) -> dict:
     }
 
 
-def run_canon(target: str, seeds: tuple[int, ...], arms: tuple[str, ...], workers: int, out_path: Path) -> dict:
-    market = prepare_market(target)
+def run_canon(
+    target: str,
+    seeds: tuple[int, ...],
+    arms: tuple[str, ...],
+    workers: int,
+    out_path: Path,
+    files: dict[str, Path] | None = None,
+    n_trials: int = N_TRIALS_FAMILY,
+) -> dict:
+    files = files or DEFAULT_FILES
+    market = prepare_market(target, files)
     n = len(market.state)
     windows = {}
     for name, (f_q1, f_half, f_end) in CANON_WINDOWS.items():
@@ -459,7 +469,8 @@ def run_canon(target: str, seeds: tuple[int, ...], arms: tuple[str, ...], worker
             "vol_al_binary_costed": vol_targeted_al(market, half, end, continuous=False, charge_rebalances=True).__dict__,
             "vol_al_continuous_costed": vol_targeted_al(market, half, end, continuous=True, charge_rebalances=True).__dict__,
         }
-    jobs = [(target, window, seed, arm) for window in CANON_WINDOWS for seed in seeds for arm in arms]
+    files_items = tuple((name, str(path)) for name, path in files.items()) if files is not DEFAULT_FILES else None
+    jobs = [(target, window, seed, arm, files_items) for window in CANON_WINDOWS for seed in seeds for arm in arms]
     if workers > 1:
         with ProcessPoolExecutor(max_workers=workers) as pool:
             cells = list(pool.map(_canon_cell, jobs))
@@ -486,7 +497,7 @@ def run_canon(target: str, seeds: tuple[int, ...], arms: tuple[str, ...], worker
             variance_trials = float(np.var(sharpes, ddof=1)) if len(sharpes) > 1 else 0.0
             returns = np.asarray(median_cell["_returns"], dtype=float)
             degenerate = len(returns) < 2 or float(returns.std(ddof=1)) == 0.0
-            dsr = 0.0 if degenerate or variance_trials <= 0 else deflated_sharpe_ratio(returns, N_TRIALS_FAMILY, variance_trials)
+            dsr = 0.0 if degenerate or variance_trials <= 0 else deflated_sharpe_ratio(returns, n_trials, variance_trials)
             psr = 0.0 if degenerate else probabilistic_sharpe_ratio(returns)
             dsr_summary[f"{window}/{arm_name}"] = {
                 "median_seed": median_cell["seed"],
@@ -497,7 +508,7 @@ def run_canon(target: str, seeds: tuple[int, ...], arms: tuple[str, ...], worker
                 "sharpe_spread_var": variance_trials,
                 "psr_median_seed": round(float(psr), 4),
                 "dsr_median_seed": round(float(dsr), 4),
-                "n_trials": N_TRIALS_FAMILY,
+                "n_trials": n_trials,
             }
     for cell in cells:
         del cell["_returns"]
@@ -505,7 +516,8 @@ def run_canon(target: str, seeds: tuple[int, ...], arms: tuple[str, ...], worker
     payload = {
         "target": target,
         "n_bars": n,
-        "hash_status": arena_hash_status(),
+        "files_sha256": {name: sha256_file(path) for name, path in files.items()},
+        "hash_status": arena_hash_status(files) if set(files) == set(ARENA_SHA256) else {},
         "seeds": list(seeds),
         "arms": list(arms),
         "cost_round_turn": cost,
@@ -624,6 +636,8 @@ def cli() -> None:
     canon.add_argument("--seeds", default=",".join(str(s) for s in CANON_SEEDS))
     canon.add_argument("--arms", default="b3")
     canon.add_argument("--workers", type=int, default=8)
+    canon.add_argument("--xauusd-file", default=None, help="podmiana pliku XAUUSD (np. długa historia 2004-2026)")
+    canon.add_argument("--n-trials", type=int, default=N_TRIALS_FAMILY)
     canon.add_argument("--out", default=str(Path(__file__).resolve().parents[1] / "reports" / "b3" / "canon.json"))
 
     improve = sub.add_parser("improve", help="ramiona ulepszeń (strict; kontrole zamrożone)")
@@ -652,7 +666,10 @@ def cli() -> None:
     elif args.command == "canon":
         seeds = tuple(int(s) for s in args.seeds.split(","))
         arms = tuple(args.arms.split(","))
-        payload = run_canon(args.target, seeds, arms, args.workers, Path(args.out))
+        files = dict(DEFAULT_FILES)
+        if args.xauusd_file:
+            files["XAUUSD"] = Path(args.xauusd_file)
+        payload = run_canon(args.target, seeds, arms, args.workers, Path(args.out), files, args.n_trials)
         for window, bench in payload["benchmarks"].items():
             print(f"[{window}] OOS {bench['oos_start']}..{bench['oos_end']} AL {bench['always_long']['net']:+.2f} "
                   f"AS {bench['always_short']['net']:+.2f} FLAT {bench['always_flat']['net']:+.2f}")
