@@ -193,6 +193,27 @@ statystyka ekstremów. `run_dsr_demo.py` pokazuje to ilościowo: surowy Sharpe
 najlepszego rośnie z N (0.16 → 0.29), próg SR* rośnie razem z nim, DSR
 zostaje ~0.5. **Selekcja wyłącznie przez walk-forward + deflated Sharpe.**
 
+## ⛔ System nagród / RL-owa selekcja agentów — OBALONE wprost (2026-07-18)
+
+Pomysł „konkurujący agenci nagradzani za zysk" przetestowany dosłownie
+(`reward_training.py`, hipoteza ex ante): populacja 40 trend_followerów,
+nagroda = net PnL, top-10 przeżywa i mutuje, 12 pokoleń, budżet 480
+ewaluacji, 60% ticków XAUUSD trening / 40% OOS z embargiem.
+
+- TRENING: ewolucja +12 492 USD — 3× lepiej niż ślepe losowe szukanie
+  z tym samym budżetem (+4 059). System nagród „działa".
+- OOS: czempion ewolucji **−5 935 USD** — GORSZY nawet od czempiona
+  ślepego szukania (−5 168). Pełna inwersja.
+- Kontrola negatywna: na syntetycznym szumie bez sygnału (przetasowane
+  przyrosty mid) ewolucja „poprawiła się" JESZCZE BARDZIEJ (+14 406,
+  ratio 1.25 vs dane realne) — mechanizm nagród równie entuzjastycznie
+  uczy się tam, gdzie z definicji nie ma czego.
+
+Ta sama sygnatura co „AI-trener" i „best-of-N" (wyżej): im mocniej
+optymalizujesz przeszłość, tym doskonalsze przeuczenie. **Krzywa nagrody
+NIE jest dowodem uczenia się rynku — bez nowego źródła sygnału każdy
+system nagród na tych danych wyłania mistrzów zapamiętywania szumu.**
+
 ## ⛔ LLM jako decydent handlowy NA ŻYWO — BRAK przewagi (2026-07-18)
 
 Autoryzowany przez użytkownika wyjątek od zasady „LLM nie decyduje":
