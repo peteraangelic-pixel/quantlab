@@ -1,0 +1,2761 @@
+{
+ "n_seconds": 338254,
+ "median_spread": {
+  "XAUUSD": 0.11999999999989086,
+  "EURUSD": 0.0,
+  "USDJPY": 0.0010000000000047748,
+  "US500": 0.3999999999996362,
+  "NAS100": 1.1000000000021828,
+  "BTCUSD": 15.0
+ },
+ "params": {
+  "lookbacks": [
+   1,
+   5,
+   30
+  ],
+  "horizons": [
+   1,
+   5,
+   30
+  ],
+  "n_shifts": 200,
+  "z_gate": 4.5,
+  "signal_quantile": 0.9,
+  "seed": 42
+ },
+ "cells": [
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.033802,
+   "z": 13.12,
+   "n_seconds": 157652
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.020373,
+   "z": 8.66,
+   "n_seconds": 155904
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.009079,
+   "z": 3.66,
+   "n_seconds": 154176
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.019624,
+   "z": 7.79,
+   "n_seconds": 157621
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.017307,
+   "z": 3.66,
+   "n_seconds": 155873
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.005317,
+   "z": 1.0,
+   "n_seconds": 154150
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.008078,
+   "z": 3.31,
+   "n_seconds": 157470
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.004436,
+   "z": 0.77,
+   "n_seconds": 155730
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.006646,
+   "z": -0.6,
+   "n_seconds": 154003
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.032237,
+   "z": -12.47,
+   "n_seconds": 160089
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.022637,
+   "z": -8.93,
+   "n_seconds": 159112
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": -0.008577,
+   "z": -3.6,
+   "n_seconds": 158142
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.021061,
+   "z": -9.8,
+   "n_seconds": 160058
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.017999,
+   "z": -4.05,
+   "n_seconds": 159081
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.002725,
+   "z": -0.57,
+   "n_seconds": 158115
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": -0.007665,
+   "z": -3.54,
+   "n_seconds": 159907
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.002955,
+   "z": -0.64,
+   "n_seconds": 158934
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.010158,
+   "z": 1.05,
+   "n_seconds": 157968
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.016198,
+   "z": 6.44,
+   "n_seconds": 154823
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.002256,
+   "z": 0.74,
+   "n_seconds": 152359
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.001397,
+   "z": 0.64,
+   "n_seconds": 149868
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.00202,
+   "z": 0.84,
+   "n_seconds": 154792
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.004231,
+   "z": -0.86,
+   "n_seconds": 152328
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.002044,
+   "z": 0.43,
+   "n_seconds": 149842
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.0013,
+   "z": 0.6,
+   "n_seconds": 154641
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.002229,
+   "z": 0.38,
+   "n_seconds": 152181
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.024025,
+   "z": 2.24,
+   "n_seconds": 149694
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.015857,
+   "z": 7.15,
+   "n_seconds": 163119
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.007121,
+   "z": 3.14,
+   "n_seconds": 163090
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.00066,
+   "z": 0.24,
+   "n_seconds": 162935
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.006998,
+   "z": 2.67,
+   "n_seconds": 163088
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.000947,
+   "z": 0.09,
+   "n_seconds": 163059
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.002266,
+   "z": -0.46,
+   "n_seconds": 162908
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.000665,
+   "z": 0.39,
+   "n_seconds": 162933
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.002007,
+   "z": -0.33,
+   "n_seconds": 162908
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 5e-06,
+   "z": 0.09,
+   "n_seconds": 162758
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.068262,
+   "z": 26.03,
+   "n_seconds": 163139
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.034484,
+   "z": 14.38,
+   "n_seconds": 163102
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.014516,
+   "z": 5.8,
+   "n_seconds": 162942
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.033296,
+   "z": 13.44,
+   "n_seconds": 163088
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.014021,
+   "z": 2.87,
+   "n_seconds": 163051
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.004602,
+   "z": 0.79,
+   "n_seconds": 162891
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.01282,
+   "z": 5.87,
+   "n_seconds": 162902
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.004472,
+   "z": 0.87,
+   "n_seconds": 162865
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.005049,
+   "z": 0.48,
+   "n_seconds": 162705
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.058005,
+   "z": 21.66,
+   "n_seconds": 157651
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.022337,
+   "z": 9.18,
+   "n_seconds": 157625
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.00895,
+   "z": 3.63,
+   "n_seconds": 157487
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.023684,
+   "z": 9.14,
+   "n_seconds": 155904
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.004486,
+   "z": 0.95,
+   "n_seconds": 155878
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.002042,
+   "z": -0.3,
+   "n_seconds": 155748
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.009566,
+   "z": 3.83,
+   "n_seconds": 154221
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.002857,
+   "z": -0.58,
+   "n_seconds": 154201
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.009279,
+   "z": -0.8,
+   "n_seconds": 154080
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.048853,
+   "z": -19.09,
+   "n_seconds": 157826
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.02229,
+   "z": -8.7,
+   "n_seconds": 156751
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": -0.007371,
+   "z": -2.91,
+   "n_seconds": 155618
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.022122,
+   "z": -9.82,
+   "n_seconds": 155922
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.005038,
+   "z": -0.99,
+   "n_seconds": 154892
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.002922,
+   "z": 0.59,
+   "n_seconds": 153867
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": -0.007605,
+   "z": -3.45,
+   "n_seconds": 154030
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.00245,
+   "z": 0.48,
+   "n_seconds": 153158
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.004994,
+   "z": 0.41,
+   "n_seconds": 152240
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.023237,
+   "z": 8.89,
+   "n_seconds": 150290
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.008382,
+   "z": 3.24,
+   "n_seconds": 148012
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.003921,
+   "z": 1.78,
+   "n_seconds": 145720
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.008619,
+   "z": 3.5,
+   "n_seconds": 148727
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.006853,
+   "z": -1.48,
+   "n_seconds": 146493
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.003078,
+   "z": 0.58,
+   "n_seconds": 144298
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.004128,
+   "z": 1.75,
+   "n_seconds": 147236
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.003046,
+   "z": 0.71,
+   "n_seconds": 145072
+  },
+  {
+   "leader": "EURUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.030864,
+   "z": 2.64,
+   "n_seconds": 142973
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.021792,
+   "z": 8.43,
+   "n_seconds": 157764
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.01165,
+   "z": 4.9,
+   "n_seconds": 157738
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.005622,
+   "z": 1.95,
+   "n_seconds": 157593
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.012454,
+   "z": 4.68,
+   "n_seconds": 156017
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.000671,
+   "z": -0.11,
+   "n_seconds": 155991
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.004066,
+   "z": 0.76,
+   "n_seconds": 155854
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.006105,
+   "z": 2.67,
+   "n_seconds": 154312
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.003577,
+   "z": 0.57,
+   "n_seconds": 154291
+  },
+  {
+   "leader": "EURUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.021776,
+   "z": 2.23,
+   "n_seconds": 154163
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.039655,
+   "z": 15.72,
+   "n_seconds": 161560
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.020437,
+   "z": 8.91,
+   "n_seconds": 161526
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.007023,
+   "z": 3.16,
+   "n_seconds": 161381
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.020809,
+   "z": 8.05,
+   "n_seconds": 159308
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.006065,
+   "z": 1.59,
+   "n_seconds": 159274
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.000963,
+   "z": -0.11,
+   "n_seconds": 159132
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.007089,
+   "z": 3.1,
+   "n_seconds": 156935
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.000806,
+   "z": -0.18,
+   "n_seconds": 156903
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.001619,
+   "z": -0.18,
+   "n_seconds": 156768
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.040889,
+   "z": -16.39,
+   "n_seconds": 160092
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.018686,
+   "z": -7.47,
+   "n_seconds": 160066
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": -0.008987,
+   "z": -3.94,
+   "n_seconds": 159914
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.019993,
+   "z": -8.05,
+   "n_seconds": 159120
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.007467,
+   "z": -1.61,
+   "n_seconds": 159094
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.003056,
+   "z": -0.6,
+   "n_seconds": 158946
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": -0.010064,
+   "z": -4.24,
+   "n_seconds": 158200
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.002465,
+   "z": -0.45,
+   "n_seconds": 158178
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.001487,
+   "z": 0.07,
+   "n_seconds": 158033
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.039736,
+   "z": -16.62,
+   "n_seconds": 157836
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.016282,
+   "z": -7.07,
+   "n_seconds": 155947
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": -0.005533,
+   "z": -2.33,
+   "n_seconds": 153910
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.016846,
+   "z": -6.91,
+   "n_seconds": 156770
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.000587,
+   "z": -0.18,
+   "n_seconds": 154956
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.006189,
+   "z": 1.07,
+   "n_seconds": 153011
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": -0.005859,
+   "z": -2.53,
+   "n_seconds": 155477
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.006754,
+   "z": 1.22,
+   "n_seconds": 153764
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.008601,
+   "z": 0.77,
+   "n_seconds": 152045
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.01446,
+   "z": -5.73,
+   "n_seconds": 152341
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.006931,
+   "z": -2.91,
+   "n_seconds": 149986
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.001098,
+   "z": 0.52,
+   "n_seconds": 147508
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.006618,
+   "z": -2.92,
+   "n_seconds": 151467
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.002081,
+   "z": 0.5,
+   "n_seconds": 149145
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.008956,
+   "z": 1.62,
+   "n_seconds": 146713
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.001215,
+   "z": 0.45,
+   "n_seconds": 150556
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.00915,
+   "z": 1.67,
+   "n_seconds": 148260
+  },
+  {
+   "leader": "USDJPY",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.003401,
+   "z": 0.4,
+   "n_seconds": 145886
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.010828,
+   "z": -4.6,
+   "n_seconds": 160213
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.007651,
+   "z": -3.63,
+   "n_seconds": 160185
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.000132,
+   "z": 0.01,
+   "n_seconds": 160028
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.008139,
+   "z": -3.18,
+   "n_seconds": 159239
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.001839,
+   "z": -0.57,
+   "n_seconds": 159213
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.00768,
+   "z": 1.52,
+   "n_seconds": 159060
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.00013,
+   "z": 0.03,
+   "n_seconds": 158310
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.008276,
+   "z": 1.53,
+   "n_seconds": 158285
+  },
+  {
+   "leader": "USDJPY",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.005941,
+   "z": 0.38,
+   "n_seconds": 158135
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.02896,
+   "z": -10.44,
+   "n_seconds": 164243
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.016495,
+   "z": -7.34,
+   "n_seconds": 164206
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": -0.00641,
+   "z": -2.96,
+   "n_seconds": 164049
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.017099,
+   "z": -6.92,
+   "n_seconds": 162763
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.007566,
+   "z": -1.73,
+   "n_seconds": 162726
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.000527,
+   "z": -0.22,
+   "n_seconds": 162573
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": -0.006477,
+   "z": -3.0,
+   "n_seconds": 161239
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.000215,
+   "z": 0.11,
+   "n_seconds": 161206
+  },
+  {
+   "leader": "USDJPY",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.003975,
+   "z": 0.4,
+   "n_seconds": 161051
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.065594,
+   "z": 28.59,
+   "n_seconds": 154828
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.029642,
+   "z": 12.01,
+   "n_seconds": 154805
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.012197,
+   "z": 5.27,
+   "n_seconds": 154664
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.031617,
+   "z": 12.0,
+   "n_seconds": 152372
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.014088,
+   "z": 3.01,
+   "n_seconds": 152350
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.004565,
+   "z": 0.87,
+   "n_seconds": 152218
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.01302,
+   "z": 5.0,
+   "n_seconds": 149926
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.004562,
+   "z": 0.75,
+   "n_seconds": 149908
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.00746,
+   "z": -0.74,
+   "n_seconds": 149789
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.013771,
+   "z": 5.37,
+   "n_seconds": 150295
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.000254,
+   "z": -0.2,
+   "n_seconds": 148788
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": -0.001928,
+   "z": -0.82,
+   "n_seconds": 147238
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.000307,
+   "z": -0.16,
+   "n_seconds": 148038
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.008199,
+   "z": -1.83,
+   "n_seconds": 146571
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.009533,
+   "z": -1.92,
+   "n_seconds": 145078
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": -0.002183,
+   "z": -1.03,
+   "n_seconds": 145714
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.009836,
+   "z": -1.93,
+   "n_seconds": 144333
+  },
+  {
+   "leader": "US500",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.015376,
+   "z": -1.28,
+   "n_seconds": 142985
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.015254,
+   "z": -5.73,
+   "n_seconds": 152334
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.00271,
+   "z": -1.05,
+   "n_seconds": 151434
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.002941,
+   "z": 1.2,
+   "n_seconds": 150617
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.002558,
+   "z": -0.96,
+   "n_seconds": 149969
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.008739,
+   "z": 2.02,
+   "n_seconds": 149094
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.012301,
+   "z": 2.2,
+   "n_seconds": 148314
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.003348,
+   "z": 1.63,
+   "n_seconds": 147592
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.012741,
+   "z": 2.41,
+   "n_seconds": 146743
+  },
+  {
+   "leader": "US500",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.012086,
+   "z": 1.01,
+   "n_seconds": 146030
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.039342,
+   "z": 14.69,
+   "n_seconds": 154939
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.010242,
+   "z": 4.48,
+   "n_seconds": 154919
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.003875,
+   "z": 1.63,
+   "n_seconds": 154778
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.010709,
+   "z": 4.52,
+   "n_seconds": 152476
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.005206,
+   "z": -1.05,
+   "n_seconds": 152456
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.00225,
+   "z": -0.49,
+   "n_seconds": 152325
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.003664,
+   "z": 1.47,
+   "n_seconds": 149980
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.002696,
+   "z": -0.55,
+   "n_seconds": 149965
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.002402,
+   "z": -0.27,
+   "n_seconds": 149845
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.113545,
+   "z": 45.88,
+   "n_seconds": 154908
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.058279,
+   "z": 24.22,
+   "n_seconds": 154880
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.025606,
+   "z": 11.08,
+   "n_seconds": 154732
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.059737,
+   "z": 24.76,
+   "n_seconds": 152444
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.021902,
+   "z": 4.77,
+   "n_seconds": 152416
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.010158,
+   "z": 1.83,
+   "n_seconds": 152274
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.024235,
+   "z": 11.44,
+   "n_seconds": 149947
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.009436,
+   "z": 1.77,
+   "n_seconds": 149920
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.008181,
+   "z": 0.65,
+   "n_seconds": 149788
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.061305,
+   "z": 23.6,
+   "n_seconds": 163117
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.027472,
+   "z": 11.11,
+   "n_seconds": 163086
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.009225,
+   "z": 4.05,
+   "n_seconds": 162931
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.027973,
+   "z": 11.72,
+   "n_seconds": 163096
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.009476,
+   "z": 2.45,
+   "n_seconds": 163065
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.000235,
+   "z": 0.07,
+   "n_seconds": 162914
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.009703,
+   "z": 3.84,
+   "n_seconds": 162991
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 8.5e-05,
+   "z": 0.03,
+   "n_seconds": 162964
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.021395,
+   "z": -1.78,
+   "n_seconds": 162814
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.01409,
+   "z": 5.49,
+   "n_seconds": 157763
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.000129,
+   "z": -0.06,
+   "n_seconds": 156010
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": -0.002653,
+   "z": -1.21,
+   "n_seconds": 154274
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -6.8e-05,
+   "z": 0.05,
+   "n_seconds": 157731
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.012802,
+   "z": -2.85,
+   "n_seconds": 155978
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.010363,
+   "z": -2.03,
+   "n_seconds": 154247
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": -0.002504,
+   "z": -1.21,
+   "n_seconds": 157568
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.009933,
+   "z": -2.03,
+   "n_seconds": 155820
+  },
+  {
+   "leader": "NAS100",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.014412,
+   "z": -1.39,
+   "n_seconds": 154099
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.013015,
+   "z": -5.3,
+   "n_seconds": 160212
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.001033,
+   "z": -0.49,
+   "n_seconds": 159234
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.003407,
+   "z": 1.29,
+   "n_seconds": 158258
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.000868,
+   "z": -0.39,
+   "n_seconds": 160179
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.015435,
+   "z": 3.31,
+   "n_seconds": 159201
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.012517,
+   "z": 2.39,
+   "n_seconds": 158232
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.003255,
+   "z": 1.36,
+   "n_seconds": 160018
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.012507,
+   "z": 2.59,
+   "n_seconds": 159044
+  },
+  {
+   "leader": "NAS100",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.013029,
+   "z": 1.14,
+   "n_seconds": 158077
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.04197,
+   "z": 16.02,
+   "n_seconds": 154934
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.009767,
+   "z": 3.96,
+   "n_seconds": 152470
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.005345,
+   "z": 2.04,
+   "n_seconds": 149974
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.009354,
+   "z": 4.22,
+   "n_seconds": 154905
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.012769,
+   "z": -2.84,
+   "n_seconds": 152441
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.002668,
+   "z": 0.6,
+   "n_seconds": 149949
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.004997,
+   "z": 2.28,
+   "n_seconds": 154749
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.002352,
+   "z": 0.56,
+   "n_seconds": 152289
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.015464,
+   "z": 1.35,
+   "n_seconds": 149798
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.122965,
+   "z": 47.39,
+   "n_seconds": 163238
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.062902,
+   "z": 28.38,
+   "n_seconds": 163200
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.028312,
+   "z": 12.42,
+   "n_seconds": 163040
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.061808,
+   "z": 26.7,
+   "n_seconds": 163193
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.019876,
+   "z": 4.6,
+   "n_seconds": 163155
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.012424,
+   "z": 2.23,
+   "n_seconds": 162995
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.025501,
+   "z": 13.79,
+   "n_seconds": 163013
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.01135,
+   "z": 2.28,
+   "n_seconds": 162975
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.006478,
+   "z": 0.59,
+   "n_seconds": 162815
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.026841,
+   "z": 11.06,
+   "n_seconds": 163137
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.015068,
+   "z": 6.4,
+   "n_seconds": 163086
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.006345,
+   "z": 2.98,
+   "n_seconds": 162901
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.015646,
+   "z": 6.83,
+   "n_seconds": 163102
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.009416,
+   "z": 2.0,
+   "n_seconds": 163051
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.002478,
+   "z": 0.54,
+   "n_seconds": 162870
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.007472,
+   "z": 2.92,
+   "n_seconds": 162987
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.003208,
+   "z": 0.62,
+   "n_seconds": 162940
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "XAUUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.002733,
+   "z": -0.19,
+   "n_seconds": 162760
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.000694,
+   "z": 0.27,
+   "n_seconds": 161556
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.000372,
+   "z": -0.18,
+   "n_seconds": 159304
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": -0.000916,
+   "z": -0.47,
+   "n_seconds": 156934
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.000415,
+   "z": -0.35,
+   "n_seconds": 161509
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.002382,
+   "z": 0.39,
+   "n_seconds": 159257
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": -0.003337,
+   "z": -0.82,
+   "n_seconds": 156900
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": -0.001259,
+   "z": -0.72,
+   "n_seconds": 161359
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": -0.003894,
+   "z": -0.82,
+   "n_seconds": 159120
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "EURUSD",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": -0.005851,
+   "z": -0.42,
+   "n_seconds": 156785
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.002659,
+   "z": -0.96,
+   "n_seconds": 164240
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": -0.001463,
+   "z": -0.65,
+   "n_seconds": 162760
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.002345,
+   "z": 1.14,
+   "n_seconds": 161238
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": -0.001447,
+   "z": -0.57,
+   "n_seconds": 164193
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": 0.000639,
+   "z": 0.06,
+   "n_seconds": 162713
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.00714,
+   "z": 1.42,
+   "n_seconds": 161201
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.002261,
+   "z": 0.94,
+   "n_seconds": 164075
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.00734,
+   "z": 1.46,
+   "n_seconds": 162605
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "USDJPY",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.01396,
+   "z": 1.16,
+   "n_seconds": 161090
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.021624,
+   "z": 9.01,
+   "n_seconds": 154905
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.005391,
+   "z": 2.49,
+   "n_seconds": 152441
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.007124,
+   "z": 3.73,
+   "n_seconds": 149948
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.005114,
+   "z": 2.04,
+   "n_seconds": 154870
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.002508,
+   "z": -0.55,
+   "n_seconds": 152406
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.009521,
+   "z": 1.79,
+   "n_seconds": 149917
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.007511,
+   "z": 2.87,
+   "n_seconds": 154758
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.010533,
+   "z": 1.9,
+   "n_seconds": 152298
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "US500",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.019184,
+   "z": 1.6,
+   "n_seconds": 149810
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.03035,
+   "z": 11.63,
+   "n_seconds": 163239
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.007563,
+   "z": 3.6,
+   "n_seconds": 163194
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 30,
+   "corr": 0.005574,
+   "z": 2.55,
+   "n_seconds": 163015
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.007678,
+   "z": 3.21,
+   "n_seconds": 163204
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 5,
+   "corr": -0.00129,
+   "z": -0.2,
+   "n_seconds": 163159
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 5,
+   "horizon_s": 30,
+   "corr": 0.003962,
+   "z": 0.93,
+   "n_seconds": 162984
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.006313,
+   "z": 2.66,
+   "n_seconds": 163089
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 5,
+   "corr": 0.004792,
+   "z": 0.84,
+   "n_seconds": 163048
+  },
+  {
+   "leader": "BTCUSD",
+   "target": "NAS100",
+   "lookback_s": 30,
+   "horizon_s": 30,
+   "corr": 0.007116,
+   "z": 0.71,
+   "n_seconds": 162874
+  }
+ ],
+ "economic_top": [
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.122965,
+   "z": 47.39,
+   "n_seconds": 163238,
+   "trades": 16324,
+   "threshold_abs_logret": 7.469e-05,
+   "gross_mean_px": 1.459758,
+   "median_spread_px": 15.0,
+   "net_mean_px": -13.540242,
+   "hit_rate": 0.5687
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.113545,
+   "z": 45.88,
+   "n_seconds": 154908,
+   "trades": 15517,
+   "threshold_abs_logret": 4.016e-05,
+   "gross_mean_px": 1.292956,
+   "median_spread_px": 15.0,
+   "net_mean_px": -13.707044,
+   "hit_rate": 0.5535
+  },
+  {
+   "leader": "US500",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.065594,
+   "z": 28.59,
+   "n_seconds": 154828,
+   "trades": 15509,
+   "threshold_abs_logret": 4.016e-05,
+   "gross_mean_px": 0.021516,
+   "median_spread_px": 0.12,
+   "net_mean_px": -0.098484,
+   "hit_rate": 0.5188
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.062902,
+   "z": 28.38,
+   "n_seconds": 163200,
+   "trades": 16320,
+   "threshold_abs_logret": 7.469e-05,
+   "gross_mean_px": 1.677945,
+   "median_spread_px": 15.0,
+   "net_mean_px": -13.322055,
+   "hit_rate": 0.5801
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.061808,
+   "z": 26.7,
+   "n_seconds": 163193,
+   "trades": 16320,
+   "threshold_abs_logret": 0.0001684,
+   "gross_mean_px": 0.687445,
+   "median_spread_px": 15.0,
+   "net_mean_px": -14.312555,
+   "hit_rate": 0.5045
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.068262,
+   "z": 26.03,
+   "n_seconds": 163139,
+   "trades": 16314,
+   "threshold_abs_logret": 6.318e-05,
+   "gross_mean_px": 0.728966,
+   "median_spread_px": 15.0,
+   "net_mean_px": -14.271034,
+   "hit_rate": 0.4699
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.059737,
+   "z": 24.76,
+   "n_seconds": 152444,
+   "trades": 15246,
+   "threshold_abs_logret": 9.373e-05,
+   "gross_mean_px": 0.708912,
+   "median_spread_px": 15.0,
+   "net_mean_px": -14.291088,
+   "hit_rate": 0.5047
+  },
+  {
+   "leader": "US500",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.058279,
+   "z": 24.22,
+   "n_seconds": 154880,
+   "trades": 15518,
+   "threshold_abs_logret": 4.016e-05,
+   "gross_mean_px": 1.555157,
+   "median_spread_px": 15.0,
+   "net_mean_px": -13.444843,
+   "hit_rate": 0.5713
+  },
+  {
+   "leader": "NAS100",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.061305,
+   "z": 23.6,
+   "n_seconds": 163117,
+   "trades": 16312,
+   "threshold_abs_logret": 7.468e-05,
+   "gross_mean_px": 0.020786,
+   "median_spread_px": 0.12,
+   "net_mean_px": -0.099214,
+   "hit_rate": 0.5215
+  },
+  {
+   "leader": "EURUSD",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.058005,
+   "z": 21.66,
+   "n_seconds": 157651,
+   "trades": 15770,
+   "threshold_abs_logret": 1.743e-05,
+   "gross_mean_px": 0.018451,
+   "median_spread_px": 0.12,
+   "net_mean_px": -0.101549,
+   "hit_rate": 0.5156
+  },
+  {
+   "leader": "EURUSD",
+   "target": "USDJPY",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.048853,
+   "z": -19.09,
+   "n_seconds": 157826,
+   "trades": 15785,
+   "threshold_abs_logret": 1.744e-05,
+   "gross_mean_px": -0.0002,
+   "median_spread_px": 0.001,
+   "net_mean_px": -0.0012,
+   "hit_rate": 0.3119
+  },
+  {
+   "leader": "USDJPY",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.039736,
+   "z": -16.62,
+   "n_seconds": 157836,
+   "trades": 15784,
+   "threshold_abs_logret": 1.232e-05,
+   "gross_mean_px": -2e-06,
+   "median_spread_px": 0.0,
+   "net_mean_px": -2e-06,
+   "hit_rate": 0.2545
+  },
+  {
+   "leader": "USDJPY",
+   "target": "XAUUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": -0.040889,
+   "z": -16.39,
+   "n_seconds": 160092,
+   "trades": 16011,
+   "threshold_abs_logret": 1.232e-05,
+   "gross_mean_px": -0.0137,
+   "median_spread_px": 0.12,
+   "net_mean_px": -0.1337,
+   "hit_rate": 0.4386
+  },
+  {
+   "leader": "NAS100",
+   "target": "US500",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.04197,
+   "z": 16.02,
+   "n_seconds": 154934,
+   "trades": 15494,
+   "threshold_abs_logret": 7.716e-05,
+   "gross_mean_px": 0.021085,
+   "median_spread_px": 0.4,
+   "net_mean_px": -0.378915,
+   "hit_rate": 0.3445
+  },
+  {
+   "leader": "EURUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.039655,
+   "z": 15.72,
+   "n_seconds": 161560,
+   "trades": 16156,
+   "threshold_abs_logret": 1.743e-05,
+   "gross_mean_px": 0.427538,
+   "median_spread_px": 15.0,
+   "net_mean_px": -14.572462,
+   "hit_rate": 0.43
+  },
+  {
+   "leader": "US500",
+   "target": "NAS100",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.039342,
+   "z": 14.69,
+   "n_seconds": 154939,
+   "trades": 15517,
+   "threshold_abs_logret": 4.016e-05,
+   "gross_mean_px": 0.124659,
+   "median_spread_px": 1.1,
+   "net_mean_px": -0.975341,
+   "hit_rate": 0.4959
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 1,
+   "horizon_s": 5,
+   "corr": 0.034484,
+   "z": 14.38,
+   "n_seconds": 163102,
+   "trades": 16311,
+   "threshold_abs_logret": 6.318e-05,
+   "gross_mean_px": 0.93098,
+   "median_spread_px": 15.0,
+   "net_mean_px": -14.06902,
+   "hit_rate": 0.5426
+  },
+  {
+   "leader": "NAS100",
+   "target": "BTCUSD",
+   "lookback_s": 30,
+   "horizon_s": 1,
+   "corr": 0.025501,
+   "z": 13.79,
+   "n_seconds": 163013,
+   "trades": 16302,
+   "threshold_abs_logret": 0.00042901,
+   "gross_mean_px": 0.259917,
+   "median_spread_px": 15.0,
+   "net_mean_px": -14.740083,
+   "hit_rate": 0.4573
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "BTCUSD",
+   "lookback_s": 5,
+   "horizon_s": 1,
+   "corr": 0.033296,
+   "z": 13.44,
+   "n_seconds": 163088,
+   "trades": 16309,
+   "threshold_abs_logret": 0.00014887,
+   "gross_mean_px": 0.379623,
+   "median_spread_px": 15.0,
+   "net_mean_px": -14.620377,
+   "hit_rate": 0.4543
+  },
+  {
+   "leader": "XAUUSD",
+   "target": "EURUSD",
+   "lookback_s": 1,
+   "horizon_s": 1,
+   "corr": 0.033802,
+   "z": 13.12,
+   "n_seconds": 157652,
+   "trades": 15768,
+   "threshold_abs_logret": 6.409e-05,
+   "gross_mean_px": 1e-06,
+   "median_spread_px": 0.0,
+   "net_mean_px": 1e-06,
+   "hit_rate": 0.2931
+  }
+ ]
+}

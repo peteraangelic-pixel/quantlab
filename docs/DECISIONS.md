@@ -320,6 +320,26 @@ niepodważalna regularność całej serii i wszystkie te okna to KALENDARZE
 i model kosztów zależny od okna (spread w oknach eksploduje) — spina się
 z `events.py:blackout_mask`; (c) research post-event driftu per rynek.
 
+## ✅⛔ Sekundowy lead-lag międzysymbolowy — ISTNIEJE, ale spread go zjada (2026-07-18)
+
+Pomysł użytkownika („sygnały wyprzedzające o sekundy") przetestowany na
+własnych nagraniach tickowych (`ticklag.py`, 338k sekund, 14–18.07,
+prerejestrowany protokół z kontrolą przesunięć cyklicznych i korektą na
+270 komórek). **Potwierdzone statystycznie i stabilne między połowami
+próbki**: indeksy USA prowadzą BTC i złoto o ~1 s (NAS100→BTCUSD corr
++0.123, z=+47; US500→XAUUSD +0.066, z=+29), dolar/jen działa na złoto
+ujemnie (USDJPY→XAUUSD −0.041); efekt gaśnie przy 30 s. To DRUGA
+potwierdzona regularność projektu (po metronomie zmienności).
+
+**ALE po pełnym medianowym spreadzie każda istotna komórka jest ujemna**:
+brutto najlepszej (+1.46 USD/trade na BTC) to ~1/10 spreadu (15 USD);
+nawet przy połowie kosztu ujemne. Ta marża należy do HFT z egzekucją
+sub-spreadową — przez CFD retail jest niedostępna. Zastrzeżenie: wspólna
+agregacja feedu brokera może zawyżać „wyprzedzenie". Użyteczność dalej:
+(a) kandydat na CECHY do modeli o etykietach sekundowych (Etap 2),
+(b) twardy argument, że na tym rachunku przewagi trzeba szukać na
+horyzontach, gdzie sygnał > spread, nie w mikrostrukturze.
+
 ## ✅ LLM w warstwie 3 (offline) — DOZWOLONE i zbudowane
 
 `textfeatures.py`: komunikaty FOMC/CPI → `stance`/`surprise`/`uncertainty`,
