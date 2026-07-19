@@ -340,6 +340,36 @@ agregacja feedu brokera może zawyżać „wyprzedzenie". Użyteczność dalej:
 (b) twardy argument, że na tym rachunku przewagi trzeba szukać na
 horyzontach, gdzie sygnał > spread, nie w mikrostrukturze.
 
+## ⛔ Grid „żniwa zakresu" na tikach demo (kanon Arena.ai) — OBALONE (2026-07-19)
+
+Hipoteza (spec `cboty/SPEC_GRID_KANON_CLAUDE_CODE.md`, prerejestrowana): grid
+intraday XAUUSD 07–21 UTC (flat na noc) zbiera „nadmiarowy zakres knotów"
+(median(range)/median(|Δclose|) ≈ 2,2–2,5 vs ~2,0 losowe — własność REALNA,
+potwierdzona na 2 feedach) i ma dodatnią EV po kosztach na tikach bid+ask.
+
+Kanon (`research/quantlab_research/grid_canon/`): fill buy-limitu ⇔ ask ≤
+limit, TP long po bid, margin-gate 1:30/50%, komisja $0.07/oz RT, warianty
+zamrożone ex ante, 69M tików z eksportu cTrader (zwalidowanego vs recorder
+co do 0.000 na bidach). Wyniki pełnych okien (konto 10k, stała skala):
+
+- **2025**: W1 (replika Maya) **−11 006**, W2 −7 381, W3 −7 512 — wszystkie
+  ujemne, gdy AL-intraday +43 300. Margin blokował 30–40% filli (predykcja
+  PE Areny ✓). **Kontrola GBM: W1 na czystym szumie +24 419 (mediana)** —
+  grid zarabia na szumie WIĘCEJ niż na realnym złocie; trend zabija siatkę.
+- **2026 (do 17.07)**: W1 +6 744 — ale mediana GBM +5 604, wynik
+  nieodróżnialny od konstrukcji na szumie; W2/W3 ujemne; benchmark
+  AS-intraday +47 967 bije wszystko.
+- Stressy (poślizg +0.30, koszty ×2) nie zmieniają znaków.
+
+Wszystkie 3 warianty oblewają prerejestrowane kryteria 1–5 na obu pełnych
+oknach. Sedno: zyski gridów z backtestów barowych to fill po BIDZIE i luki
+syntetycznych ticków; po uczciwym ask-fillu „żniwa zakresu" nie pokrywają
+kosztów. Spójne z werdyktem lead-lag („spread go zjada") i audytem cBotów
+Maya/Inca (`gridbots.py`: tryby optimistic/realistic/strict — delta = skala
+iluzji). Zastrzeżenie: spread demo ≠ live; ale skoro na TAŃSZYM spreadzie
+demo nie działa, na żywo nie zadziała tym bardziej. Nie wracać bez nowego
+źródła sygnału.
+
 ## ✅ LLM w warstwie 3 (offline) — DOZWOLONE i zbudowane
 
 `textfeatures.py`: komunikaty FOMC/CPI → `stance`/`surprise`/`uncertainty`,
