@@ -291,6 +291,18 @@ artefaktem okna 2024+. **BTCUSD: komórka znika całkowicie** — trening na
 jedyne dodatnie okno to 13% ruchu always-long w hossie (beta). Dłuższy
 horyzont nie ujawnił przewagi — zdemaskował betę do końca.
 
+Dogrywka „amnezyjna" (pomysł usera 2026-07-19: zero treningu, pamięć
+tylko 60–120 min na M1, fazy tłumu impuls→wyhamowanie→wahanie→
+rozstrzygnięcie + fałszywe odbicie): **OBLANE, 0 kandydatów** na 6
+symbolach × 2,5 roku M1 (~5,9 mln barów, `amnesia.py`, raport
+`research/reports/amnesia/`). Online-Q bez pretreningu = generator
+obrotu (do −1,8 mln USD na BTC); maszyna faz ujemna; wariant
+„fałszywe odbicie" jako jedyny dodatni i kosztoodporny na NAS100
+(+755/+425, przeżywa 2× koszt), ale nie bije always-long (beta hossy).
+Wniosek: amnezja usuwa betę reżimu, lecz nie zostawia sygnału — okno
+1–2 h na M1 nie niesie informacji pokrywającej spread CFD; jeśli
+wracać, to tylko selektywny fakeout × maska metronomu zmienności.
+
 ## ⛔ Makro jako sygnał PROGNOSTYCZNY — OBALONE (`crossmarket.py`)
 
 Złoto vs FRED (2004–2026, ~5600 dni): korelacje **WSPÓŁBIEŻNE** silne i
