@@ -33,3 +33,22 @@ vs 0.5×net=416 — zysk tygodnia w większości odtwarzalny na szumie); W2/W3
 przechodzą GBM, lecz nie biją AL-intraday (+707; tydzień wzrostowy na złocie).
 Dziura w danych: 16.07 15:31 UTC luka 15.3 h (incydent feedu). Wnioski dopiero
 po dozbieraniu danych.
+
+## WERDYKT KOŃCOWY (bieg 2, 2026-07-19): ⛔ OBALONE
+
+Bieg na 69M tików historycznych z eksportu cTrader (bid+ask, zwalidowany vs
+recorder: |Δbid| mediana 0.000; eksport wykonany cBotem TickExporter na
+„Tick data from server"). Okna prerejestrowane w experiments.jsonl PRZED
+biegiem. Wyniki per okno: `wyniki/*.json`. Sedno:
+
+- 2025 pełny: W1 −11 006, W2 −7 381, W3 −7 512 (AL-intraday +43 300);
+  margin-gate blokował 30–40% filli.
+- 2026 (do 17.07): W1 +6 744 ≈ mediana GBM +5 604 (nieodróżnialne od szumu);
+  W2/W3 ujemne; AS-intraday +47 967.
+- Kontrola GBM 2025: W1 na czystym szumie +24 419 — grid zarabia na szumie
+  WIĘCEJ niż na realnym (trendującym) złocie.
+
+Wszystkie 3 warianty oblewają kryteria 1–5 specu na obu pełnych oknach.
+Werdykt ⛔ w `docs/DECISIONS.md`; rozliczenie predykcji PA–PE/CA–CC w
+experiments.jsonl (wpis `wynik-kanon-grid-ticki`). Wątek grid zamknięty
+do czasu nowego źródła sygnału.
