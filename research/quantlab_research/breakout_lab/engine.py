@@ -62,6 +62,15 @@ class StratCfg:
     be_trigger_atr: float = 1.0    # po zysku >= be_trigger_atr*ATR -> SL na BE+lock
     be_lock_atr: float = 0.1       # zamek BE = be_lock_atr*ATR ponad wejscie
     tp_atr: float = 0.0            # 0 = brak twardego TP (czysty trailing)
+    # --- tryb ABSOLUTNY (architektura wyjsc jak Smart_Trade P_D: szeroki stop,
+    #     ciasny trailing, BE w USD/oz). Gdy sl_abs>0 nadpisuje mnozniki ATR. ---
+    sl_abs: float = 0.0                # np. 292.35 (StopLossPips 2923.5, pip=0.1)
+    trail_abs: float = 0.0             # np. 3.1 (TrailingSL 31)
+    be_trig_abs_long: float = 0.0      # np. 49.7 (BuyBreakeven 497)
+    be_trig_abs_short: float = 0.0     # np. 39.9 (SellBreakeven 399)
+    be_lock_abs: float = 0.0
+    trail_only_after_be: bool = False  # trailing rusza dopiero po progu BE
+                                       # (tak dziala Smart_Trade P_D)
     # --- sizing / ryzyko ---
     risk_frac: float = 0.01        # frakcja equity ryzykowana na trade (dyst. SL)
     max_positions: int = 1         # ile jednoczesnych pozycji
@@ -93,6 +102,11 @@ class Trade:
     kind: str          # "breakout" | "scalp"
     peak: float        # najlepsza cena od wejscia (do trailingu)
     be_done: bool = False
+    # dystanse zamrozone w chwili wejscia (USD/oz) — pozwalaja mieszac
+    # tryb ATR i tryb absolutny bez rozgalezien w petli
+    trail_d: float = 0.0
+    be_trig: float = 0.0
+    be_lock: float = 0.0
 
 
 @dataclass
@@ -219,8 +233,17 @@ def run_strategy(cfg: StratCfg, ticks: pd.DataFrame) -> dict:
         recs.append(TradeRec(dates[i], side, kind, oz, entry_px, entry_px, -comm, "open"))
         sl = entry_px - side * sl_dist
         tp = entry_px + side * tp_dist if tp_dist > 0 else 0.0
+        # dystanse wyjscia: tryb absolutny (jesli ustawiony) albo mnozniki ATR
+        trail_d = cfg.trail_abs if cfg.trail_abs > 0 else cfg.trail_atr * atr_v
+        if cfg.sl_abs > 0 or cfg.be_trig_abs_long > 0:
+            be_trig = cfg.be_trig_abs_long if side > 0 else cfg.be_trig_abs_short
+            be_lock = cfg.be_lock_abs
+        else:
+            be_trig = cfg.be_trigger_atr * atr_v
+            be_lock = cfg.be_lock_atr * atr_v
         open_trades.append(Trade(side, oz, entry_px, sl, tp, atr_v,
-                                 bar_open_idx=last_bar_seen, kind=kind, peak=entry_px))
+                                 bar_open_idx=last_bar_seen, kind=kind, peak=entry_px,
+                                 trail_d=trail_d, be_trig=be_trig, be_lock=be_lock))
 
     n = len(ticks)
     for i in range(n):
@@ -264,22 +287,24 @@ def run_strategy(cfg: StratCfg, ticks: pd.DataFrame) -> dict:
                 if px_fav > t.peak:
                     t.peak = px_fav
                 # breakeven
-                if not t.be_done and (t.peak - t.entry) >= cfg.be_trigger_atr * t.atr:
-                    t.sl = max(t.sl, t.entry + cfg.be_lock_atr * t.atr)
+                if not t.be_done and (t.peak - t.entry) >= t.be_trig:
+                    t.sl = max(t.sl, t.entry + t.be_lock)
                     t.be_done = True
-                # trailing
-                trail = t.peak - cfg.trail_atr * t.atr
-                if trail > t.sl:
-                    t.sl = trail
+                # trailing (opcjonalnie dopiero po progu BE — tak jak P_D)
+                if t.be_done or not cfg.trail_only_after_be:
+                    trail = t.peak - t.trail_d
+                    if trail > t.sl:
+                        t.sl = trail
             else:
                 if px_fav < t.peak:
                     t.peak = px_fav
-                if not t.be_done and (t.entry - t.peak) >= cfg.be_trigger_atr * t.atr:
-                    t.sl = min(t.sl, t.entry - cfg.be_lock_atr * t.atr)
+                if not t.be_done and (t.entry - t.peak) >= t.be_trig:
+                    t.sl = min(t.sl, t.entry - t.be_lock)
                     t.be_done = True
-                trail = t.peak + cfg.trail_atr * t.atr
-                if trail < t.sl:
-                    t.sl = trail
+                if t.be_done or not cfg.trail_only_after_be:
+                    trail = t.peak + t.trail_d
+                    if trail < t.sl:
+                        t.sl = trail
             # TP (po cenie TP)
             if t.tp > 0:
                 if (t.side > 0 and bids[i] >= t.tp) or (t.side < 0 and asks[i] <= t.tp):
@@ -290,8 +315,8 @@ def run_strategy(cfg: StratCfg, ticks: pd.DataFrame) -> dict:
             # SL (stop egzekwuje sie realnie po gorszej -> slippage)
             hit_sl = (t.side > 0 and bids[i] <= t.sl) or (t.side < 0 and asks[i] >= t.sl)
             if hit_sl:
-                reason = "be" if (t.be_done and t.side * (t.sl - t.entry) >= 0) else \
-                         ("trail" if t.sl != (t.entry - t.side * cfg.sl_atr * t.atr) else "sl")
+                # w zysku (SL na/za wejsciem) = trail; ponizej wejscia = realna strata
+                reason = "trail" if t.side * (t.sl - t.entry) >= 0 else "sl"
                 close_trade(t, t.sl, i, reason, market_slip=cfg.slippage_stop)
                 open_trades.remove(t)
                 cooldown_until_bar = bar_idx + cfg.cooldown_bars
@@ -309,12 +334,13 @@ def run_strategy(cfg: StratCfg, ticks: pd.DataFrame) -> dict:
                 long_sig = (not np.isnan(hi[j])) and bclose[j] > hi[j] + buf
                 short_sig = cfg.both_sides and (not np.isnan(lo[j])) and bclose[j] < lo[j] - buf
                 did = False
+                sl_d = cfg.sl_abs if cfg.sl_abs > 0 else cfg.sl_atr * a
                 if long_sig:
-                    try_open(+1, i, asks[i], a, cfg.sl_atr * a,
+                    try_open(+1, i, asks[i], a, sl_d,
                              cfg.tp_atr * a, "breakout", cfg.risk_frac)
                     did = True
                 elif short_sig:
-                    try_open(-1, i, bids[i], a, cfg.sl_atr * a,
+                    try_open(-1, i, bids[i], a, sl_d,
                              cfg.tp_atr * a, "breakout", cfg.risk_frac)
                     did = True
                 # scalp fade w rezimie zakresu (jesli brak wybicia)
