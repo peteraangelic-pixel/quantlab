@@ -524,6 +524,47 @@ wejść — w danych daje to 670 zrealizowanych transakcji w 2025 (2,7/dzień)
 i 1946 w 2026 (7,8/dzień) przy 96–97% zysku. Blokada jest techniczna:
 zamknięcie pozycji z zewnątrz wyrywa ją spod zarządzania zaszyfrowanego bota.
 
+### Weryfikacja 2022 + próba odtworzenia REGUŁY WEJŚCIA (2026-07-21)
+
+**2022 = test kwasowy zdany.** Cykl podwyżek Fed, złoto w konsolidacji —
+reżim niepodobny do hossy 2025–26. Replay na własnych tikach: **odchyłka cen
+0.0000**, wyniki realne. test1 +300,2%, test4 +243,5%, **100% trafień**
+(26/26 i 22/22), 22–26 transakcji na rok. Teza „to zakład na hossę"
+NIEPOTWIERDZONA. **Ale ostrzeżenie:** te konfiguracje (`MaxOpen` 5/3, risk
+40,6/34,1%) miały **ekspozycję kierunkową 113–136% equity** i DD −25/−42,7%
+— przy trafieniu stopów konto zeszłoby poniżej zera. P_D (risk 17,7%,
+`MaxOpen` 2) daje ~35–38%, jak w 2025/26. **Do realnych pieniędzy: P_D.**
+
+**Manifest zdradza semantykę** (`nowyCbot.algo`, gzip po 9-bajtowym nagłówku):
+`PipFall` = „Pip Fall Below 4H Low", `MinSMC` = „Minimum SMC Signals",
+`TrailingSL` = **procent** (SL = `entry + 0,31×BuyBreakeven`, dystans
+trailingu = `BE×(1−31%)` = 34,29 — zgodne z pomiarem), `DailyProfitTarget`
+też w %. **Brak deklaracji `AccessRights` → bot nie ma dostępu do sieci**;
+plus backtesty deterministyczne offline → reguła jest lokalna, nie zdalna.
+
+**Odtworzenie wejścia — CZĘŚCIOWY sukces.** Analiza separacji cech (994
+wejścia vs 5547 losowych, 6 backtestów) dała: **SELL** gdy `pos_h4` ≈ 0,71
+(premium) i poprzedni dzień spadkowy (`ret_d1` −78 bps vs +7 losowo);
+**BUY** w strefie discount przy podwyższonym ATR. To klasyczne SMC
+premium/discount. Podstawione jako wejście do geometrii P_D:
+
+| wejście | 2025/2026 (in-sample) | 2023/2024 (CZYSTY holdout) | win rate |
+|---|---|---|---|
+| Donchian | ±30% | — | 83–89% |
+| **SMC premium/discount** | +98…+1788% | **+26…+55%** | 73–93% |
+| bot (P_D) | +2631/+24399% | (2022: +243–300%) | ~100% |
+
+**Werdykt: odtworzono realny, ale MAŁY fragment sygnału** (~10–20% przewagi).
+Holdout dodatni w obu czystych latach → nie artefakt. Ale win rate spadł do
+73–84%, czyli **poniżej progu opłacalności 83,7%**, a w 2022 (jedyne
+bezpośrednie porównanie) bot bije rekonstrukcję kilkudziesięciokrotnie.
+Resztę trzyma warstwa strukturalna SMC (order blocks, FVG, break of
+structure). **Rekomendacja: NIE kontynuować odtwarzania wejścia jako
+priorytetu** — dociągnięcie wymagałoby klasyfikatora na surowych oknach
+cenowych (tygodnie pracy, niepewny wynik, realne ryzyko powtórzenia losu
+„AI-trenera"). Praktyczna ścieżka: używać oryginalnego bota z ustawieniami
+P_D i forward-testować na demo.
+
 ## 🟡 breakout_lab — własny przejrzysty bot dwukierunkowy — NAJMNIEJ ZŁY wynik (2026-07-21)
 
 Własny bot (`research/quantlab_research/breakout_lab/`): wybicie kanału
