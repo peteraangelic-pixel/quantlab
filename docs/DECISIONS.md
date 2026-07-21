@@ -484,6 +484,46 @@ bez odtworzenia reguły wejścia** (zaszyfrowanej — nie łamiemy). Konsekwencj
 dla `breakout_lab`: nie jest i nie będzie substytutem; jego wartość to silnik
 weryfikacyjny, nie produkt.
 
+**Dlaczego wysoki win rate NIE jest dowodem geniuszu:** stop $292,35 przy cenie
+4007 = 7,3% ruchu rynku, typowy zysk $56,9/oz = 1,42%. Bot ryzykuje 7,3% by
+ugrać 1,4% (1:0,2) → próg opłacalności `p·1,42 = (1−p)·7,3` daje **p = 83,7%**.
+Losowe/momentum wejście osiąga 83–89% (stąd nasze ±30%), bot ~100%. Cała
+przewaga to **~16 pkt proc. ponad próg** — wąska statystycznie, ogromna w
+wyniku przy 17,7% ryzyka i składaniu. Dźwignia maskuje geometrię: „46,9%
+zwrotu z marginu" to w istocie 1,4% ruchu złota.
+
+### Laboratorium wyjść (2026-07-21): co poprawia, a co psuje
+
+Symulacja alternatywnych reguł wyjścia na PRAWDZIWYCH wejściach bota
+(`research/quantlab_research/exit_lab.py`, `cycling_lab.py`). Walidacja
+baseline: odtworzona reguła daje 89,7% (2025) / 80,2% (2026) wyniku bota —
+brakujące 10–20% to najpewniej `DailyProfitTarget` (22/110 wyjść to ręczne
+domknięcia). Warianty porównywane do tego baseline'u.
+
+| zmiana | 2025 | 2026 | wniosek |
+|---|---|---|---|
+| BuyBreakeven 200 pips | 55,9% | 67,8% | ⛔ psuje mocno |
+| BuyBreakeven 300 | 70,3% | 80,5% | ⛔ psuje |
+| BuyBreakeven 400 | 93,0% | 92,8% | ⛔ psuje lekko |
+| **BuyBreakeven 497 (autor)** | **100%** | **100%** | ✅ dobrze dobrane |
+| zamknięcie połowy @ +$20–40/oz | 67–84% | 73–93% | ⛔ psuje |
+| **trailing → $15 po +$100/oz** | **102,3%** | **102,0%** | 🟡 +2%, spójne |
+| **cyklowanie @ +10–30% marginu** | **96–99%** | **96–99%** | ✅ neutralne |
+
+**ZASADA SPINAJĄCA (najważniejszy wniosek praktyczny):** nie liczy się KIEDY
+realizujesz zysk, tylko **CZY pozostajesz w rynku po właściwej stronie**.
+Cyklowanie (zamknij + NATYCHMIAST wróć) zachowuje 96–99%, bo ekspozycja
+zostaje — różnica to czyste koszty (~$0,43/oz na obrót). Niższy BE albo
+częściowe zamknięcie (zamknij i NIE wracaj) kosztuje 7–44%, bo ekspozycja
+znika. To ta sama moneta z dwóch stron i jest spójne z testem parzystości:
+przewaga = wejście (kierunek + moment), reszta = utrzymanie ekspozycji.
+
+**Praktycznie:** NIE obniżać BuyBreakeven na żywym koncie. „Szybki bot"
+(kilka–kilkanaście transakcji dziennie) budować przez CYKLOWANIE tych samych
+wejść — w danych daje to 670 zrealizowanych transakcji w 2025 (2,7/dzień)
+i 1946 w 2026 (7,8/dzień) przy 96–97% zysku. Blokada jest techniczna:
+zamknięcie pozycji z zewnątrz wyrywa ją spod zarządzania zaszyfrowanego bota.
+
 ## 🟡 breakout_lab — własny przejrzysty bot dwukierunkowy — NAJMNIEJ ZŁY wynik (2026-07-21)
 
 Własny bot (`research/quantlab_research/breakout_lab/`): wybicie kanału
