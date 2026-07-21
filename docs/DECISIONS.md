@@ -1,13 +1,26 @@
 # Decyzje architektoniczne i ocena metod
 
-Stan: 2026-07-16. Ten dokument tłumaczy, co wchodzi do projektu, co później,
-a co odrzucamy — i dlaczego. Kolejność ma znaczenie: metody „później" mają
-sens dopiero, gdy istnieje baseline i uczciwa walidacja, inaczej nie da się
-stwierdzić, czy cokolwiek wnoszą.
+Stan: 2026-07-16, **aktualizacja 2026-07-21**. Ten dokument tłumaczy, co
+wchodzi do projektu, co później, a co odrzucamy — i dlaczego. Kolejność ma
+znaczenie: metody „później" mają sens dopiero, gdy istnieje baseline i uczciwa
+walidacja, inaczej nie da się stwierdzić, czy cokolwiek wnoszą.
+
+**Dwa tory projektu (2026-07-21).** Projekt ma dziś DWA równoległe tory i to
+rozróżnienie jest ważne, żeby jeden nie ograniczał drugiego:
+1. **Platforma badawcza ML** (pierwotny trzon: Rust real-time + Python badania
+   + LightGBM baseline + ewolucja/QD). Sekcje „Teraz/Później/Odrzucone" i
+   większość „Werdyktów" dotyczą TEGO toru — to długoterminowy kręgosłup.
+2. **Boty wykonawcze na cTrader** (bieżący fokus od 2026-07-19: audyt cudzych
+   cBotów Maya/Inca/Smart_Trade + budowa własnego, przejrzystego bota
+   `breakout_lab`). To tor OTWARTY, z własnym rejestrem eksperymentów.
+   Werdykty ⛔ poniżej są ZAWĘŻONE do swoich mechanizmów (grid, AI-trener,
+   best-of-N…) i **nie są zakazem pracy nad botem wybicie+trailing.**
 
 **Zanim zaproponujesz nową metodę — przeczytaj „Werdykty empiryczne" na
 końcu.** Kilka atrakcyjnych pomysłów zostało już obalonych LICZBAMI na
 własnych danych; wracanie do nich bez nowego źródła sygnału to strata czasu.
+To nie pesymizm — to oszczędność: protokół anty-overfitting jest NARZĘDZIEM
+do znalezienia prawdziwej przewagi (to on złapał iluzję gridu), nie blokadą.
 
 ## Teraz (fundament)
 
@@ -157,6 +170,14 @@ Ta sekcja istnieje, żeby nie testować po raz siódmy tego samego. Każdy wpis
 ma liczby i kod. **Nie wracamy do obalonych pomysłów bez NOWEGO ŹRÓDŁA
 SYGNAŁU** — żadna optymalizacja nie wyprodukuje informacji, której w danych
 nie ma.
+
+**Zakres werdyktów (2026-07-21).** Każde ⛔ jest zawężone do KONKRETNEGO
+mechanizmu przetestowanego z liczbami — NIE jest twierdzeniem „żaden bot na
+cTrader nie może zarabiać". Otwarty pozostaje tor botów wybicie+trailing na
+uczciwych tikach (`breakout_lab`, wpisy `*-breakout-lab` w experiments.jsonl).
+Wspólny mianownik wszystkich ⛔ jest jednak żelazny i obowiązuje też ten tor:
+**krzywa zysku z optymalizacji przeszłości NIE jest dowodem przewagi; dowód
+= walk-forward/OOS + DSR + kontrola na szumie, PO kosztach.**
 
 ## ⛔ „AI/LLM-trener nadzorujący i poprawiający boty" — OBALONE (2026-07-16)
 
@@ -369,6 +390,59 @@ Maya/Inca (`gridbots.py`: tryby optimistic/realistic/strict — delta = skala
 iluzji). Zastrzeżenie: spread demo ≠ live; ale skoro na TAŃSZYM spreadzie
 demo nie działa, na żywo nie zadziała tym bardziej. Nie wracać bez nowego
 źródła sygnału.
+
+## 🟡 Smart_Trade_H4 (SmartBuyOn4HBreak, cudzy) — jedyny, który przeszedł uczciwy REPLAY (2026-07-19)
+
+Pierwszy audytowany cBot, którego wyniki NIE rozpadły się przy uczciwej
+egzekucji tikowej. Replaye zgodne z raportem cTrader co do ~0,1% w oknach
+2021 (+35%, 1 strata), IV–XII 2025 (+449%), 2026 H1 (+465%). To odróżnia go
+od Maya/Inca (artefakt barów M1) i gridu (obalony). **Ale to NIE jest werdykt
+„działa" — to znaczy tylko, że mój model egzekucji zgadza się z cTraderem.**
+Otwarte ryzyka, które trzymają to na 🟡, nie ✅:
+
+- **Zwroty zoptymalizowane są IN-SAMPLE**: sety Best2/Best3 (+2775%/+2746%)
+  z folderu `cboty/` to okno IV–XII 2025 = dokładnie okno, na którym działał
+  optymalizator cTradera. To definicja przeuczenia; imponująca liczba jest
+  bez wartości predykcyjnej. Ryzyko w tych setach 40–55% na trade (ogon =
+  zaoranie konta).
+- **Wejście zaszyfrowane** (DRM): rozpracowane są tylko WYJŚCIA (breakeven
+  ~$50/$40, trailing ~$25, SL $200) i sizing frakcją ryzyka + guardy
+  (DailyProfitTarget, MaxDrawdown, TrailingEquityStop). Regułą wejścia
+  (PipFall/MinSMC/BarsLookUp = wybicie ze strukturą SMC) nie widziałem —
+  ~10 hipotez behawioralnych odrzuconych.
+- **Bez forward-testu**: replay historyczny ≠ przyszłość; spread demo ≠ live.
+
+**Wniosek:** destylat, który przeżył (wybicie kierunkowe + trailing +
+konserwatywny sizing), przeniesiony do własnego, PRZEJRZYSTEGO bota
+`breakout_lab` (patrz niżej). Zanim jakiekolwiek realne pieniądze: forward-
+test demo ≥4 tyg. na NISKIM ryzyku (0,5–1,5%, nie 40–55%).
+
+## 🟡 breakout_lab — własny przejrzysty bot dwukierunkowy — NAJMNIEJ ZŁY wynik (2026-07-21)
+
+Własny bot (`research/quantlab_research/breakout_lab/`): wybicie kanału
+Donchiana long/short + trailing ATR + breakeven, sizing frakcją ryzyka 1%,
+fille ask/bid + margin-gate + komisja + swap. Uczciwy protokół
+TRAIN→OOS→HOLDOUT→szum. **Uwaga metodologiczna:** pierwsza wersja miała
+look-ahead (`bars.index` = lewa krawędź bara traktowana jak zamknięcie) →
+100% trafień/0 strat; naprawione (bar po prawej krawędzi), test regresyjny
+pilnuje.
+
+- STAGE A wybrał m15 na TRAIN; **m15 ZAWIÓDŁ OOS (suma −17%)** — sam wybór TF
+  po medianie okien TRAIN był kruchy/przeuczony.
+- Post-hoc: h1 + multi-day generalizuje lepiej (OOS +9,3%), ale ~cały zysk
+  z shortów w 2 krachach 2026 = ryzyko loterii. Wybór h1 po OOS = skażenie.
+- **HOLDOUT (10 nietkniętych miesięcy, prereg reguła):** h1_hold suma **+2,6%**,
+  mediana **+0,1%**, min miesiąc −5,4%, 5/10 dodatnich, **bije GBM 2/3**
+  (wyraźnie 2026-02: real +1,9% nad wszystkimi seedami szumu).
+
+**Werdykt: przewaga NIE potwierdzona (mediana miesiąca ≈ 0, ≥15 prób → DSR
+nie certyfikuje), ale pierwsza strategia projektu, która NIE jest wyraźnie
+gorsza od szumu na holdoucie.** Dwie trwałe właściwości: (a) dwukierunkowość —
+short realnie zarabia w krachach (crash-hedge, czego chciał użytkownik),
+(b) kontrola ryzyka — nie zaorze konta. **To NIE maszynka a la +2775%
+(in-sample).** Rekomendacja: jedyny kandydat wart forward-testu DEMO ≥4 tyg.
+przy 0,5–1% ryzyka; realne pieniądze dopiero, jeśli cienka przewaga holdoutu
+utrzyma się na żywo. Wpisy `*-breakout-lab` w experiments.jsonl.
 
 ## ✅ LLM w warstwie 3 (offline) — DOZWOLONE i zbudowane
 

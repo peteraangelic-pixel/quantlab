@@ -1,0 +1,152 @@
+{
+  "2025-11": {
+    "h1_flat": {
+      "roi": -0.0,
+      "net_long": 18.2,
+      "net_short": -14.8,
+      "n_trades": 16,
+      "max_dd": -208.6
+    },
+    "h1_hold": {
+      "roi": -2.6,
+      "net_long": -101.8,
+      "net_short": -142.5,
+      "n_trades": 16,
+      "max_dd": -356.3
+    },
+    "h4_flat": {
+      "roi": -0.4,
+      "net_long": -11.8,
+      "net_short": -23.3,
+      "n_trades": 8,
+      "max_dd": -76.9
+    },
+    "h4_hold": {
+      "roi": -0.7,
+      "net_long": 13.9,
+      "net_short": -74.7,
+      "n_trades": 7,
+      "max_dd": -122.4
+    }
+  },
+  "2025-12": {
+    "h1_flat": {
+      "roi": -2.9,
+      "net_long": -138.2,
+      "net_short": -154.3,
+      "n_trades": 15,
+      "max_dd": -294.2
+    },
+    "h1_hold": {
+      "roi": 0.7,
+      "net_long": 261.9,
+      "net_short": -181.3,
+      "n_trades": 13,
+      "max_dd": -267.6
+    },
+    "h4_flat": {
+      "roi": 0.3,
+      "net_long": 40.0,
+      "net_short": -9.7,
+      "n_trades": 6,
+      "max_dd": -42.2
+    },
+    "h4_hold": {
+      "roi": 0.1,
+      "net_long": 6.1,
+      "net_short": 4.4,
+      "n_trades": 5,
+      "max_dd": -61.1
+    }
+  },
+  "2026-01": {
+    "h1_flat": {
+      "roi": -0.3,
+      "net_long": 38.5,
+      "net_short": -65.5,
+      "n_trades": 13,
+      "max_dd": -184.4
+    },
+    "h1_hold": {
+      "roi": 1.8,
+      "net_long": 308.9,
+      "net_short": -122.7,
+      "n_trades": 13,
+      "max_dd": -290.4
+    },
+    "h4_flat": {
+      "roi": 1.1,
+      "net_long": 32.3,
+      "net_short": 82.4,
+      "n_trades": 8,
+      "max_dd": -63.4
+    },
+    "h4_hold": {
+      "roi": 3.9,
+      "net_long": 355.4,
+      "net_short": 48.5,
+      "n_trades": 6,
+      "max_dd": -6.3
+    }
+  },
+  "2026-03": {
+    "h1_flat": {
+      "roi": 5.8,
+      "net_long": -5.0,
+      "net_short": 588.7,
+      "n_trades": 13,
+      "max_dd": -61.0
+    },
+    "h1_hold": {
+      "roi": 5.1,
+      "net_long": 16.7,
+      "net_short": 497.7,
+      "n_trades": 12,
+      "max_dd": -117.2
+    },
+    "h4_flat": {
+      "roi": -0.6,
+      "net_long": -41.0,
+      "net_short": -23.4,
+      "n_trades": 8,
+      "max_dd": -241.3
+    },
+    "h4_hold": {
+      "roi": 2.9,
+      "net_long": -111.9,
+      "net_short": 406.8,
+      "n_trades": 6,
+      "max_dd": -127.6
+    }
+  },
+  "2026-06": {
+    "h1_flat": {
+      "roi": 2.1,
+      "net_long": -225.8,
+      "net_short": 437.0,
+      "n_trades": 16,
+      "max_dd": -166.1
+    },
+    "h1_hold": {
+      "roi": 4.3,
+      "net_long": -116.7,
+      "net_short": 550.7,
+      "n_trades": 13,
+      "max_dd": -166.1
+    },
+    "h4_flat": {
+      "roi": 0.3,
+      "net_long": -45.2,
+      "net_short": 77.5,
+      "n_trades": 8,
+      "max_dd": -55.9
+    },
+    "h4_hold": {
+      "roi": 0.6,
+      "net_long": -92.6,
+      "net_short": 149.3,
+      "n_trades": 6,
+      "max_dd": -94.2
+    }
+  }
+}
