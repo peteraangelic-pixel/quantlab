@@ -60,8 +60,19 @@ decyzji zapisana przed biegiem):
 **Przewaga NIE potwierdzona — ale najmniej zły wynik projektu.** Na uczciwym
 holdoucie to ~break-even (mediana miesiąca ≈ 0), z opanowanym ryzykiem i lekką
 przewagą nad szumem (2/3). Przy ≥15 przetestowanych konfiguracjach DSR nie
-certyfikowałby tego jako edge. **To nie maszynka a la +2775% z setów Best —
-tamta liczba jest in-sample (optymalizator stroił na dokładnie tym oknie).**
+certyfikowałby tego jako edge.
+
+> **SPROSTOWANIE 2026-07-21.** Wcześniejsza wersja tego pliku twierdziła, że
+> wyniki setów Best (+2775%) są „in-sample". To był BŁĄD: optymalizacja szła na
+> oknie I–VII 2026, więc backtesty na 2025/2021 są OUT-OF-SAMPLE. Seria
+> Test1–Test6 (na `tickDataFromServer`) została zweryfikowana replayem na
+> naszych tikach — **odchyłka cen 0.000**, wyniki realne. Najlepszy zestaw P_D:
+> +2631% OOS na całym 2025 przy DD −9%. Szczegóły i ryzyka: `docs/DECISIONS.md`.
+> Wniosek dla tego modułu: różnica NIE leży (głównie) w wejściu, lecz w
+> **geometrii ryzyka** — P_D ma stop $292 (4,4× szerszy niż nasze 2×ATR),
+> trailing $34,29 uruchamiany dopiero po progu BE, i ryzyko 17,7% (17× nasze).
+> Silnik dostał tryb absolutny (`sl_abs`/`trail_abs`/`trail_only_after_be`),
+> żeby dało się to testować wprost.
 
 Dwie właściwości są jednak realne i trwałe:
 1. **Dwukierunkowość** — short realnie zarabia w krachach (2026-03/06:

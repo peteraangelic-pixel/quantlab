@@ -400,11 +400,12 @@ od Maya/Inca (artefakt barów M1) i gridu (obalony). **Ale to NIE jest werdykt
 „działa" — to znaczy tylko, że mój model egzekucji zgadza się z cTraderem.**
 Otwarte ryzyka, które trzymają to na 🟡, nie ✅:
 
-- **Zwroty zoptymalizowane są IN-SAMPLE**: sety Best2/Best3 (+2775%/+2746%)
-  z folderu `cboty/` to okno IV–XII 2025 = dokładnie okno, na którym działał
-  optymalizator cTradera. To definicja przeuczenia; imponująca liczba jest
-  bez wartości predykcyjnej. Ryzyko w tych setach 40–55% na trade (ogon =
-  zaoranie konta).
+- ~~„Zwroty są in-sample"~~ — **BŁĄD SPROSTOWANY 2026-07-21.** Optymalizacja
+  szła na oknie **I–VII 2026**, więc backtesty na **2025 i 2021 są
+  OUT-OF-SAMPLE** względem strojenia. Wcześniejszy zapis (jakoby sety Best
+  strojono na IV–XII 2025) był mój błąd i zaniżył ocenę tego bota.
+  Ryzyko 40–55% na trade występuje tylko w części setów (Best1/Best2);
+  najlepszy zestaw P_D ma 17,7%.
 - **Wejście zaszyfrowane** (DRM): rozpracowane są tylko WYJŚCIA (breakeven
   ~$50/$40, trailing ~$25, SL $200) i sizing frakcją ryzyka + guardy
   (DailyProfitTarget, MaxDrawdown, TrailingEquityStop). Regułą wejścia
@@ -412,10 +413,76 @@ Otwarte ryzyka, które trzymają to na 🟡, nie ✅:
   ~10 hipotez behawioralnych odrzuconych.
 - **Bez forward-testu**: replay historyczny ≠ przyszłość; spread demo ≠ live.
 
-**Wniosek:** destylat, który przeżył (wybicie kierunkowe + trailing +
-konserwatywny sizing), przeniesiony do własnego, PRZEJRZYSTEGO bota
-`breakout_lab` (patrz niżej). Zanim jakiekolwiek realne pieniądze: forward-
-test demo ≥4 tyg. na NISKIM ryzyku (0,5–1,5%, nie 40–55%).
+### Weryfikacja serii Test1–Test6 (2026-07-21) — mocna
+
+Użytkownik dostarczył 6 backtestów **na `tickDataFromServer`** (nie barach M1),
+dźwignia 30. Niezależny replay wszystkich transakcji na NASZYCH tikach
+(`scratchpad/replay_test.py`, `compare_tests.py`): **maksymalna odchyłka ceny
+wejścia i wyjścia = 0.000 USD/oz we wszystkich 6 testach** (kupno po ASK,
+sprzedaż po BID), a odtworzony PnL zgadza się z raportem co do naliczonej
+komisji. To NIE są artefakty backtestu.
+
+| zestaw | okno | ROI | max DD | najgorsza trx | max MAE/stop |
+|---|---|---|---|---|---|
+| **P_D** (Test4) | I–VII 2026 (in-sample) | +24 399% | −8,8% | −310 | 0,39 |
+| **P_D** (Test6) | **cały 2025 (OOS)** | **+2 631%** | −9,0% | **+9** | 0,40 |
+| P_A (Test5, m5) | 2026 | +7 780% | −13,0% | −3 656 | 0,19 |
+| P_B (Test2) | 2026 | +42 126% | −10,4% | −13 317 | 0,38 |
+| P_C (Test3) | 2026 | +37 646% | −11,9% | −35 196 | 0,29 |
+
+**Bot jest DWUKIERUNKOWY** (2025: 67L/43S; 2026: 178L/**192S**) — dlatego
+przeżył krachy 2026 (−12% w III i VI). Geometria ryzyka rozszyfrowana z 1481
+modyfikacji SL: stop startowy **$292,35**, po zysku **$49,7** (long) / **$39,9**
+(short) SL skacze na `peak ∓ 34,29` i dalej trailuje w **stałym dystansie
+$34,29**. Czyli: bardzo szeroki stop na start, ciasny zamek po potwierdzeniu.
+Przez **480 transakcji na 2 latach MAE nigdy nie przekroczyło 40% dystansu do
+stopa** (max $116 z $292), a najgorsze chwilowe obsunięcie na pozycji to 5–6%
+kapitału mimo ryzyka nominalnego 17,7%.
+
+**Rekomendowany zestaw: P_D** (PipFall −85, MinSMC 3, SL 2923.5, Risk 17,7%,
+MaxOpen 2, BuyBE 497, SellBE 399, TrailingSL 31, MaxDD 24, TES 49, DPT 922) —
+najlepszy OOS, najniższy DD z okna 2026, najlepszy ogon; na tym samym oknie
+(IV–XII 2025) bije P_A trzykrotnie. P_B/P_C kupują wyższy zwrot realnymi
+stratami jednostkowymi (−13k/−35k).
+
+**Co dalej NIEROZSTRZYGNIĘTE (dlaczego wciąż 🟡, nie ✅):** (a) tylko 2 lata
+(2025–2026), obie korzystne — brak walidacji 2021–2024 na tikach (nie mamy
+tych tików; wymaga backtestów użytkownika); (b) pełny stop nigdy nie został
+trafiony — ogon (luka weekendowa/czarny łabędź > $292 przy do 6 pozycjach)
+nie został **spróbkowany**, nie „nie istnieje"; (c) składanie do +2631%/rok
+nie jest realizowalne live (cap MaxVolume, płynność, limity brokera);
+(d) spread demo ≠ live; (e) brak forward-testu.
+
+**Wniosek:** to najsilniejszy kandydat w projekcie. Zanim realne pieniądze:
+walidacja 2021–2024 + forward-test demo ≥4 tyg. Skala ryzyka do decyzji
+użytkownika, ale 17,7%/trade przy nietrafionym ogonie to świadomy zakład.
+
+### ⭐ Test parzystości (2026-07-21): przewagą jest WEJŚCIE, nie geometria wyjść
+
+Rozstrzygający eksperyment: nasze przejrzyste wejście (Donchian 20) + **dokładnie
+ta sama geometria ryzyka P_D** (sl_abs 292.35, BE 49.7/39.9, trailing 34.29 po
+progu BE, risk 17,7%, multi-day, bez filtra sesji), na tych samych tikach:
+
+| wejście | 2025 | 2026 | win rate |
+|---|---|---|---|
+| Donchian h1 | −54,0% | −18,6% | 83–85% |
+| Donchian h4 | +34,0% | −24,5% | 86–90% |
+| Donchian m15 | −10,1% | +30,3% | 87–88% |
+| **Smart_Trade (P_D)** | **+2 631%** | **+24 399%** | **99,7–100%** |
+
+Różnica dwóch rzędów wielkości przy IDENTYCZNYCH wyjściach. Kluczowa liczba:
+dla wejścia losowego geometria daje P(+49,7 przed −292) ≈ **85,5%** — nasze
+wejście trafia 83–89%, czyli jest **statystycznie nieodróżnialne od losowego**
+względem tej struktury. Bot osiąga ~100%. Przy 85% trafień średnia wygrana
+musiałaby przekroczyć ~$51,5/oz żeby wyjść na zero; trailing tyle nie daje.
+
+**Werdykt metodologiczny:** geometria „szeroki stop + ciasny trailing po BE"
+POTĘŻNIE wzmacnia przewagę, ale jej NIE TWORZY — bez sygnału wejścia jest
+loterią o ujemnej wartości oczekiwanej. Odwrotność częstego mitu, że „liczy
+się tylko zarządzanie pozycją". **Nie da się zbudować równoważnika tego bota
+bez odtworzenia reguły wejścia** (zaszyfrowanej — nie łamiemy). Konsekwencja
+dla `breakout_lab`: nie jest i nie będzie substytutem; jego wartość to silnik
+weryfikacyjny, nie produkt.
 
 ## 🟡 breakout_lab — własny przejrzysty bot dwukierunkowy — NAJMNIEJ ZŁY wynik (2026-07-21)
 
