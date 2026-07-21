@@ -554,6 +554,47 @@ premium/discount. Podstawione jako wejście do geometrii P_D:
 | **SMC premium/discount** | +98…+1788% | **+26…+55%** | 73–93% |
 | bot (P_D) | +2631/+24399% | (2022: +243–300%) | ~100% |
 
+### 🚨 2023–2025: OGON SIĘ SPRÓBKOWAŁ — o wszystkim decyduje SIZING (2026-07-22)
+
+9 konfiguracji, okno 01.01.2023–01.01.2025, `tickDataFromServer`, wszystkie
+zweryfikowane replayem (odchyłka **0.0000**). **Pierwsze UJEMNE wyniki bota.**
+
+| Risk / MaxOpen | ROI | win rate | max DD | **max ekspozycja** | zwrot/ekspozycję |
+|---|---|---|---|---|---|
+| 25,0 / 5 | +398,5% | 100% | −22,3% | 113,1% | 3,5 |
+| 34,1 / 3 | +372,2% | 100% | −11,6% | 109,6% | 3,4 |
+| 25,0 / 7 | +370,1% | 98,0% | −20,1% | 135,6% | 2,7 |
+| 25,0 / 3 (PipFall=+10 = domyślne autora) | +364,3% | 91,7% | −16,2% | 79,5% | 4,6 |
+| 20,0 / 7 | +340,6% | 98,2% | −17,9% | 121,5% | 2,8 |
+| **17,7 / 2 = P_D** | **+229,1%** | **100%** | **−13,3%** | **38,3%** | **5,98** |
+| 21,1 / 4 | +193,4% | 100% | −11,6% | 93,1% | 2,1 |
+| 34,1 / **4** | **−16,4%** | 42,9% | −18,1% | **166,3%** | — |
+| 40,6 / **5** | **−71,7%** | 37,5% | **−73,4%** | **397,9%** | — |
+
+**DOWÓD KLUCZOWY:** konfiguracje +398,5% i −71,7% mają **identyczne** PipFall
+(−99), MinSMC (1), SL (2054,5), MaxOpen (5), BE i TrSL. Różnią się **wyłącznie
+ryzykiem: 25% vs 40,6%**. Ten sam sygnał, ta sama geometria → **+398% vs −72%**.
+
+**Mechanizm porażki:** przy ekspozycji 398% equity konto wyczerpuje wolny
+depozyt. Bot wchodzi w kilka wielkich pozycji, idą przeciw, equity spada i nie
+ma z czego otwierać kolejnych → **tylko 7–8 transakcji zamiast 41–45, same
+LONG, zero shortów**, które ratowały pozostałe konfiguracje. Jedna pozycja
+miała MAE **39,6% equity**.
+
+**GRANICA: max ekspozycja kierunkowa > ~140% equity ⇒ katastrofa.** Wszyscy
+zwycięzcy ≤135,6%, obaj przegrani 166,3% i 397,9%.
+
+**Korekta wcześniejszego zapisu:** twierdzenie „przez 5 lat i ~600 transakcji
+pełny stop nie został trafiony ani razu" jest NIEAKTUALNE — tutaj stopy były
+trafiane wielokrotnie (win rate 37–43%). Ogon istnieje; wcześniejsze
+konfiguracje po prostu na niego nie trafiły.
+
+**⇒ Do realnych pieniędzy WYŁĄCZNIE P_D** (risk 17,7%, MaxOpen 2): nie jest
+najwyższy nominalnie (6/9), ale ma **3× niższą ekspozycję** niż jakakolwiek
+inna konfiguracja i najlepszy zwrot na jednostkę ryzyka.
+
+---
+
 **Werdykt: odtworzono realny, ale MAŁY fragment sygnału** (~10–20% przewagi).
 Holdout dodatni w obu czystych latach → nie artefakt. Ale win rate spadł do
 73–84%, czyli **poniżej progu opłacalności 83,7%**, a w 2022 (jedyne
