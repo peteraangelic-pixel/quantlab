@@ -639,11 +639,27 @@ i kosztami — **liczoną na tikach**. Kryterium: reguła > max seedów.
 Narzędzie: `research/quantlab_research/smc_tick_control.py`
 (cache parquet odtwarzalny przez `ticks_convert.py`).
 
-**Otwarte przed forward-testem własnej reguły:** shorty złota per reżim
-(krachy 2026-03/06 osobno); DSR z licznikiem prób (~15–20 wariantów);
-krzywa equity + max DD + serie strat — **wr ~93% własnej reguły NIE
-uzasadnia ryzyka 17,7%/trade odziedziczonego po bocie z wr ~100%**
-(przy 17,7% i 2 pozycjach seria 3 strat ≈ −44% equity).
+**Domknięcia z 2026-07-22 (wpisy 52–53 w experiments.jsonl):**
+- **Sonda PipFall — wynik NEGATYWNY:** hipoteza „linia wyzwalacza = dołek_4H
+  + (−PipFall)×0,1" obalona testem różnicowym na 6 konfiguracjach (PF −99…+10):
+  0–10% wejść w promieniu $1 od linii, test odwrotny PF+10 rozjechany.
+  Odległości wejść skalują się ze zmiennością (ATR), nie z pipsami — spójne
+  z rekonstrukcją pos4. Reszta przewagi bota nadal w warstwie MinSMC;
+  dalsze odtwarzanie wejścia NIE jest priorytetem.
+- **„Alfa czy beta" na złocie — ZAMKNIĘTE:** shorty w krachach 2026-03/06:
+  n=20, **wr 100%, R/trx +0,143** (najlepszy segment); w hossie −0,018 R/trx;
+  longi w krachach −2,15R. Reguła poprawnie podąża za reżimem — crash-hedge
+  potwierdzony na tikach, spójny z US500.
+- **Sizing własnej reguły (603 trx, 43 straty ~−1R, serie do 4):** max DD
+  przy risk 3/5/10/17,7% = −19/−30/−53/**−76%**. 17,7% Smart_Trade'a było
+  utrzymywalne tylko przy wr ~100%. **Rekomendacja: 3–5%/trade, MaxOpen 2.**
+- **Produkt:** `breakout_lab/QuantlabSmcPremiumDiscount.cs` — przejrzysty
+  cBot z regułą (domyślnie risk 3%). Przed forward-demo: backtest tikowy
+  użytkownika w cTrader + porównanie z silnikiem (test parzystości
+  implementacji — lekcja Areny o rozjazdach implementacyjnych).
+
+**Nadal otwarte:** DSR z licznikiem prób (~15–20 wariantów reguły);
+re-eksport NAS100 (29k tików/mies. — nieużywalny); tiki 3. instrumentu.
 
 ## 🟡 breakout_lab — własny przejrzysty bot dwukierunkowy — NAJMNIEJ ZŁY wynik (2026-07-21)
 
