@@ -96,7 +96,9 @@ namespace cAlgo.Robots
             _h1 = MarketData.GetBars(TimeFrame.Hour);
             _h4 = MarketData.GetBars(TimeFrame.Hour4);
             _d1 = MarketData.GetBars(TimeFrame.Daily);
-            _atr = Indicators.AverageTrueRange(_h1, AtrPeriod, MovingAverageType.Exponential);
+            // WilderSmoothing = alpha 1/n — zgodnie z silnikiem badawczym
+            // (ewm(alpha=1/14)); Exponential (2/(n+1)) dawalby inny filtr ATR
+            _atr = Indicators.AverageTrueRange(_h1, AtrPeriod, MovingAverageType.WilderSmoothing);
             Positions.Closed += a => { if (a.Position.Label == Label) _state.Remove(a.Position.Id); };
         }
 

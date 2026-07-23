@@ -25,14 +25,19 @@ przeceniac "sigm"; kryterium podstawowe: regula > max losowych).
 
 Znane uproszczenie: zajetosc slotu pozycji (MAXPOS) przyblizana stalym
 oknem tikow, wspolnie dla reguly i kontroli — porownanie fair, sumy R
-przyblizone. Wyniki 2026-07-22 (okno 2024-01..2026-07):
-  US500 : regula +25.7 R (240 trx, wr 92.5%) vs losowe med +2.6, max +5.2
-          => nadwyzka +23.2 R, bije 10/10 seedow; shorty LEPSZE od longow
-          (+0.133 vs +0.096 R/trx) — kontrola beta zdana.
-  XAUUSD: regula +57.3 R (603 trx) vs losowe med +10.9, max +18.8
-          => nadwyzka +46.4 R, bije 10/10; ALE shorty ~0 (+0.004 R/trx),
-          cala przewaga w longach + okno czesciowo in-sample (progi z
-          2025/26) => na zlocie kwestia "alfa czy beta hossy" OTWARTA.
+przyblizone.
+
+⚠️ SPROSTOWANIE 2026-07-22 (wieczor): pierwsza wersja tego modulu (i
+nocnych skryptow smc_*) miala DWA look-aheady w referencjach sygnalu:
+(1) pos4 liczony wzgledem FORMUJACEGO SIE bara 4H — jego high/low zawiera
+przyszlosc ("kupuj blisko tego, co dopiero bedzie dolkiem"); (2) "dzien
+spadkowy" z zamkniecia BIEZACEGO dnia (znanego wieczorem). Zlapane testem
+parzystosci z cBotem QuantlabSmcPremiumDiscount (cTrader, bary zamkniete:
+266 trx vs 603 w silniku na zlocie, shorty 23 vs 146). Skazone i WYCOFANE
+wyniki sprzed poprawki: US500 +25.7R/nadwyzka +23.2R, XAUUSD
++57.3R/+46.4R, crash-shorty wr 100%, mapa odpornosci 5 lat, holdout
+2023/24, sizing DD. Wiazace sa wylacznie wyniki po poprawce (referencje
+po czasie ZAMKNIECIA bara — patrz collect()).
 
 CLI:
     python -m quantlab_research.smc_tick_control <kat_parquet> <SYMBOL> \
@@ -127,12 +132,19 @@ def collect(ts, bid, ask, h1, h4, d1, a1, a1_med, d1_ret, mode,
         if not np.isfinite(av) or not np.isfinite(amed) or av <= 0 or av < ATRM * amed:
             continue
         cand_k.append(k)
+    # WAZNE (poprawka 2026-07-22, zlapana testem parzystosci z cBotem):
+    # searchsorted(now)-1 na indeksie barow (lewa krawedz = otwarcie) wskazuje
+    # bar FORMUJACY sie — jego high/low/close zawiera PRZYSZLOSC (ten sam
+    # look-ahead co pierwotny bug breakout_lab). Referencje musza byc po
+    # czasie ZAMKNIECIA: ostatni bar, ktorego close <= now.
+    h4_close = (h4.index + pd.Timedelta("4h")).values
+    d1_close = (d1.index + pd.Timedelta("1D")).values
     if mode == "rule":
         chosen = []
         for k in cand_k:
             now = h1c[k] + pd.Timedelta("1h")
-            j4 = h4.index.searchsorted(now) - 1
-            jd = d1.index.searchsorted(now) - 1
+            j4 = int(np.searchsorted(h4_close, now.to_datetime64(), side="right")) - 1
+            jd = int(np.searchsorted(d1_close, now.to_datetime64(), side="right")) - 1
             if j4 < 1 or jd < 1:
                 continue
             i_now = int(np.searchsorted(ts, int(now.value // 10 ** 6), "left"))
@@ -140,7 +152,7 @@ def collect(ts, bid, ask, h1, h4, d1, a1, a1_med, d1_ret, mode,
                 break
             rngv = max(h4["high"].iloc[j4] - h4["low"].iloc[j4], 1e-12)
             pos4 = (bid[i_now] - h4["low"].iloc[j4]) / rngv
-            dr = d1_ret.iloc[jd]
+            dr = d1_ret.iloc[jd]      # zwrot ostatniego ZAMKNIETEGO dnia
             if pos4 > PREM and dr < 0:
                 chosen.append((k, -1))
             elif pos4 < DISC:
