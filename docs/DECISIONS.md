@@ -606,6 +606,45 @@ cenowych (tygodnie pracy, niepewny wynik, realne ryzyko powtórzenia losu
 „AI-trenera"). Praktyczna ścieżka: używać oryginalnego bota z ustawieniami
 P_D i forward-testować na demo.
 
+### ✅ Kontrola tikowa sygnału + wymiana z Arena.ai (2026-07-22) — NOWA KONTROLA KANONICZNA
+
+Arena.ai wykazała na barach H1, że **losowe wejścia z tą samą geometrią wyjść
+są też dodatnie** (mediana ~60–70% wyniku reguły) i zażądała raportowania
+NADWYŻKI reguły nad tym baseline'em. Rekomendacja **przyjęta jako kanon** —
+ale wykonana NA TIKACH rozstrzygnęła spór inaczej, niż wskazywały bary:
+
+| (okno 2024-01–2026-07) | reguła | losowe (med / max, 10 seedów) | nadwyżka |
+|---|---|---|---|
+| **US500** (29M tików) | +25,7 R (240 trx, wr 92,5%) | +2,6 / +5,2 | **+23,2 R, bije 10/10** |
+| **XAUUSD** (103M tików) | +57,3 R (603 trx, wr 92,9%) | +10,9 / +18,8 | **+46,4 R, bije 10/10** |
+
+- **Rozjazd bary vs tiki:** na barach losowe wejścia dają 60–70% wyniku
+  reguły; na tikach tylko +0,018–0,028 R/trx (3–5× mniej niż reguła).
+  Solidnie dodatnia „geometria sama w sobie" to w dużej mierze **artefakt
+  barowy**. Lekcja: dobra kontrola policzona na złych danych prowadzi do
+  złego wniosku równie skutecznie jak brak kontroli.
+- **Kontrola beta:** US500 — shorty LEPSZE per trx od longów (+0,133 vs
+  +0,096) w rynku rosnącym cały okres → zdana. XAUUSD — shorty ~0 (+0,004),
+  przewaga w longach, a okno częściowo in-sample (progi 0,70/0,30 z 2025/26)
+  → **na złocie kwestia „alfa czy beta hossy" OTWARTA**.
+- Przesiew M15 na 6 symbolach (wcześniejszy) miał w v1 dwa bugi (eksplozja
+  składania, optymistyczna kolejność intrabar — wyniki typu +28M% to śmieć);
+  v2 poprawiony, ale barowy → **zastąpiony kontrolą tikową**. NAS100:
+  eksport za rzadki (~29 tys. tików/mies.) — nieużywalny, wymaga re-eksportu.
+
+**KANON (obowiązuje każdy przyszły test wejścia):** raportuj nadwyżkę reguły
+nad ≥10 seedami losowych wejść o tej samej liczbie transakcji, proporcji
+long/short i z tego samego zbioru kandydatów, z identyczną geometrią wyjść
+i kosztami — **liczoną na tikach**. Kryterium: reguła > max seedów.
+Narzędzie: `research/quantlab_research/smc_tick_control.py`
+(cache parquet odtwarzalny przez `ticks_convert.py`).
+
+**Otwarte przed forward-testem własnej reguły:** shorty złota per reżim
+(krachy 2026-03/06 osobno); DSR z licznikiem prób (~15–20 wariantów);
+krzywa equity + max DD + serie strat — **wr ~93% własnej reguły NIE
+uzasadnia ryzyka 17,7%/trade odziedziczonego po bocie z wr ~100%**
+(przy 17,7% i 2 pozycjach seria 3 strat ≈ −44% equity).
+
 ## 🟡 breakout_lab — własny przejrzysty bot dwukierunkowy — NAJMNIEJ ZŁY wynik (2026-07-21)
 
 Własny bot (`research/quantlab_research/breakout_lab/`): wybicie kanału
