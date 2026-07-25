@@ -13,6 +13,7 @@ from quantlab_research.sanity import (
     find_issues,
     load_ticks,
     main,
+    orphan_issues,
 )
 
 H = 3_600_000  # ms w godzinie
@@ -176,6 +177,24 @@ def test_main_kod_wyjscia_czysto(tmp_path):
     )
     df.write_parquet(tmp_path / "ticks-20260101-00-1.parquet")
     assert main([str(tmp_path)]) == 0
+
+
+def test_osierocone_partial_flagowane(tmp_path):
+    """Ubita sesja recordera zostawia .partial.orphan — sanity ma to widzieć,
+    bo w pokryciu strata jest niewidoczna (kolejna sesja domyka tę godzinę)."""
+    df = _ticks(
+        [
+            {"recv_ts_ms": 1000, "event_ts_ms": 1000, "bid": 100.0, "ask": 100.2},
+            {"recv_ts_ms": 2000, "event_ts_ms": 2000, "bid": 100.0, "ask": 100.2},
+        ]
+    )
+    df.write_parquet(tmp_path / "ticks-20260101-00-1-0001.parquet")
+    assert main([str(tmp_path)]) == 0  # czysto, dopóki nie ma sierot
+
+    (tmp_path / "ticks-20260101-00-9-0003.parquet.partial.orphan").write_bytes(b"PAR1")
+    issues = orphan_issues(tmp_path)
+    assert len(issues) == 1 and issues[0].scope == "recorder"
+    assert main([str(tmp_path)]) == 1  # ostrzeżenie podnosi kod wyjścia
 
 
 def test_main_kod_wyjscia_blad(tmp_path):

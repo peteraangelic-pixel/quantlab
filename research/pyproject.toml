@@ -9,6 +9,10 @@ dependencies = [
     "numpy",
     "pandas>=2.0",
     "statsmodels>=0.14",
+    # Bezpośrednia zależność (deflated_sharpe, reselection, ticklag) — wchodziła
+    # tranzytywnie przez statsmodels/sklearn; moduł liczący DSR nie może wisieć
+    # na cudzym drzewie zależności.
+    "scipy>=1.11",
     "lightgbm",
     "scikit-learn",
     "matplotlib",

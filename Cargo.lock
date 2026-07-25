@@ -1167,6 +1167,7 @@ dependencies = [
  "fix",
  "parquet",
  "serde",
+ "tempfile",
  "tokio",
  "toml",
  "tracing",

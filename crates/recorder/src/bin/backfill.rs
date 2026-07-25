@@ -181,8 +181,8 @@ async fn main() -> Result<()> {
         eprintln!("użycie: backfill <config.toml> <od: YYYY-MM-DDTHH:MM> <do> [--out dir] [--period M1|M5|M15]");
         std::process::exit(2);
     }
-    let cfg: Cfg = toml::from_str(&std::fs::read_to_string(&args[0])?)
-        .context("parsowanie configu")?;
+    let cfg: Cfg =
+        toml::from_str(&std::fs::read_to_string(&args[0])?).context("parsowanie configu")?;
     let from_ms = parse_utc(&args[1])?;
     let to_ms = parse_utc(&args[2])?;
     ensure!(from_ms < to_ms, "zakres pusty: od >= do");
@@ -201,7 +201,9 @@ async fn main() -> Result<()> {
     let mut s = ctrader::connect(host, port).await?;
     s.app_auth(
         cfg.client_id.as_deref().context("brak `client_id`")?,
-        cfg.client_secret.as_deref().context("brak `client_secret`")?,
+        cfg.client_secret
+            .as_deref()
+            .context("brak `client_secret`")?,
     )
     .await?;
     let accounts = s.account_list(access_token).await?;
@@ -274,7 +276,10 @@ async fn main() -> Result<()> {
         }
         info!("{name}: {got} barów {period_name}");
     }
-    ensure!(!rows.is_empty(), "serwer nie zwrócił żadnych barów w zakresie");
+    ensure!(
+        !rows.is_empty(),
+        "serwer nie zwrócił żadnych barów w zakresie"
+    );
 
     let path = write_parquet(&out_dir, &period_name, from_ms, to_ms, &rows)?;
     println!(
@@ -295,10 +300,10 @@ mod tests {
         let tb = ProtoOaTrendbar {
             volume: 123,
             period: None,
-            low: Some(6_400_000_000),        // 64000.00000
-            delta_open: Some(50_000),        // +0.5
-            delta_close: Some(100_000),      // +1.0
-            delta_high: Some(200_000),       // +2.0
+            low: Some(6_400_000_000),                   // 64000.00000
+            delta_open: Some(50_000),                   // +0.5
+            delta_close: Some(100_000),                 // +1.0
+            delta_high: Some(200_000),                  // +2.0
             utc_timestamp_in_minutes: Some(29_738_700), // ms/60000
         };
         let b = to_bar(&tb).unwrap();

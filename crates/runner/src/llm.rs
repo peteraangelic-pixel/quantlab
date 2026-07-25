@@ -38,7 +38,9 @@ fn decision_from_value(v: &Value) -> Result<Decision> {
         "open_long" => Decision::OpenLong(symbol()?),
         "open_short" => Decision::OpenShort(symbol()?),
         "close" => Decision::Close(
-            v["slot"].as_u64().context("close wymaga pola slot (liczba)")? as usize,
+            v["slot"]
+                .as_u64()
+                .context("close wymaga pola slot (liczba)")? as usize,
         ),
         "close_all" => Decision::CloseAll,
         "hold" => Decision::Hold,
@@ -58,7 +60,7 @@ pub fn parse_decisions(text: &str) -> Result<Vec<Decision>> {
     }
     let start = t.find('{').context("brak obiektu JSON w odpowiedzi")?;
     // Od pierwszej '{' szukamy zbalansowanego nawiasu.
-    let bytes = t[start..].as_bytes();
+    let bytes = &t.as_bytes()[start..];
     let mut depth = 0usize;
     let mut end = None;
     for (i, b) in bytes.iter().enumerate() {
@@ -148,9 +150,15 @@ pub fn build_prompt(
 
     let mut user = String::new();
     use std::fmt::Write as _;
-    let _ = writeln!(user, "Pozostało minut sesji: {minutes_left}. Wolne sloty: {free_slots}.");
+    let _ = writeln!(
+        user,
+        "Pozostało minut sesji: {minutes_left}. Wolne sloty: {free_slots}."
+    );
     let _ = writeln!(user, "Zrealizowany PnL netto: {realized_usd:+.2} USD.\n");
-    let _ = writeln!(user, "Rynek (ostatnie notowania, ceny mid; spread = twój koszt wejścia+wyjścia):");
+    let _ = writeln!(
+        user,
+        "Rynek (ostatnie notowania, ceny mid; spread = twój koszt wejścia+wyjścia):"
+    );
     for s in universe {
         let (bid, ask) = quotes.get(&s.id).copied().unwrap_or((0.0, 0.0));
         if bid <= 0.0 {
@@ -265,23 +273,33 @@ impl RoundControl {
         match a {
             1 | 2 => {
                 let s = &universe[(self.next_u64() % universe.len() as u64) as usize];
-                let Some(&(bid, ask)) = quotes.get(&s.id) else { return };
+                let Some(&(bid, ask)) = quotes.get(&s.id) else {
+                    return;
+                };
                 if bid <= 0.0 {
                     return;
                 }
                 let sign = if a == 1 { 1.0 } else { -1.0 };
-                let book = self.books.entry(s.id).or_insert_with(|| PaperBook::new(0.0));
+                let book = self
+                    .books
+                    .entry(s.id)
+                    .or_insert_with(|| PaperBook::new(0.0));
                 book.trade_to(book.position + sign * s.qty, bid, ask);
                 self.open.push((s.id, sign, s.qty));
             }
             3 => {
                 let i = (self.next_u64() % self.open.len() as u64) as usize;
                 let (sym_id, sign, qty) = self.open.swap_remove(i);
-                let Some(&(bid, ask)) = quotes.get(&sym_id) else { return };
+                let Some(&(bid, ask)) = quotes.get(&sym_id) else {
+                    return;
+                };
                 if bid <= 0.0 {
                     return;
                 }
-                let book = self.books.entry(sym_id).or_insert_with(|| PaperBook::new(0.0));
+                let book = self
+                    .books
+                    .entry(sym_id)
+                    .or_insert_with(|| PaperBook::new(0.0));
                 book.trade_to(book.position - sign * qty, bid, ask);
             }
             _ => {}
@@ -325,7 +343,10 @@ mod tests {
             parse_decisions("```json\n{\"action\":\"close\",\"slot\":3}\n```").unwrap(),
             vec![Decision::Close(3)]
         );
-        assert_eq!(parse_decisions(r#"{"action":"hold"}"#).unwrap(), vec![Decision::Hold]);
+        assert_eq!(
+            parse_decisions(r#"{"action":"hold"}"#).unwrap(),
+            vec![Decision::Hold]
+        );
         assert_eq!(
             parse_decisions(r#"{"action":"close_all"}"#).unwrap(),
             vec![Decision::CloseAll]
@@ -349,8 +370,7 @@ mod tests {
         // Ponad MAX_ACTIONS_PER_ROUND jest przycinane.
         let many = format!(
             r#"{{"actions":[{}]}}"#,
-            std::iter::repeat(r#"{"action":"open_long","symbol":"BTCUSD"}"#)
-                .take(9)
+            std::iter::repeat_n(r#"{"action":"open_long","symbol":"BTCUSD"}"#, 9)
                 .collect::<Vec<_>>()
                 .join(",")
         );
@@ -363,15 +383,24 @@ mod tests {
     fn parse_tnie_blok_myslenia() {
         let t = "<think>{\"action\":\"open_long\"} rozważam…</think>\n\
                  {\"action\":\"open_short\",\"symbol\":\"ETH/USD\"}";
-        assert_eq!(parse_decisions(t).unwrap(), vec![Decision::OpenShort("ETHUSD".into())]);
+        assert_eq!(
+            parse_decisions(t).unwrap(),
+            vec![Decision::OpenShort("ETHUSD".into())]
+        );
     }
 
     #[test]
     fn parse_smieci_to_blad_nie_hold() {
         assert!(parse_decisions("kupuję bitcoina!").is_err());
         assert!(parse_decisions(r#"{"action":"buy"}"#).is_err());
-        assert!(parse_decisions(r#"{"action":"open_long"}"#).is_err(), "open bez symbolu");
-        assert!(parse_decisions(r#"{"action":"close"}"#).is_err(), "close bez slotu");
+        assert!(
+            parse_decisions(r#"{"action":"open_long"}"#).is_err(),
+            "open bez symbolu"
+        );
+        assert!(
+            parse_decisions(r#"{"action":"close"}"#).is_err(),
+            "close bez slotu"
+        );
     }
 
     #[test]
@@ -401,7 +430,11 @@ mod tests {
             c2.act_n(&uni, &quotes, 3, 1);
         }
         assert!(c1.open.len() <= 3, "limit pozycji przestrzegany");
-        assert_eq!(c1.open.len(), c2.open.len(), "ten sam seed = ta sama trajektoria");
+        assert_eq!(
+            c1.open.len(),
+            c2.open.len(),
+            "ten sam seed = ta sama trajektoria"
+        );
         assert!((c1.equity_usd(&uni, &quotes) - c2.equity_usd(&uni, &quotes)).abs() < 1e-9);
         // Losowy handel na spreadzie musi kosztować (equity <= 0 po wielu rundach).
         assert!(c1.equity_usd(&uni, &quotes) <= 0.0);

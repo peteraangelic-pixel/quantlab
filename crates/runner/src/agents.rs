@@ -108,7 +108,11 @@ impl Strategy for TrendFollower {
             if mom_bp.abs() >= self.p.enter_bp {
                 self.peak = mid;
                 self.entry_ts = ts;
-                return Some(if mom_bp > 0.0 { self.p.qty } else { -self.p.qty });
+                return Some(if mom_bp > 0.0 {
+                    self.p.qty
+                } else {
+                    -self.p.qty
+                });
             }
             return None;
         }
@@ -382,7 +386,7 @@ mod tests {
     #[test]
     fn paper_book_round_trip_kosztuje_spread_plus_prowizje() {
         let mut b = PaperBook::new(0.035);
-        b.trade_to(1.0, 3000.0, 3000.2, );
+        b.trade_to(1.0, 3000.0, 3000.2);
         b.trade_to(0.0, 3000.0, 3000.2);
         // kupno po 3000.2, sprzedaż po 3000.0: -0.2 spread, -0.07 prowizje
         assert!((b.cash - (-0.27)).abs() < 1e-9, "cash={}", b.cash);

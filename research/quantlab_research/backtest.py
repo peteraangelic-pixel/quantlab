@@ -168,12 +168,17 @@ def run(
         mark(ts)
 
         target = strategy(tick, position)
-        if target is not None and target != position:
-            # Nowa decyzja zastępuje niewykonaną poprzednią (cancel-replace),
-            # ale ponowienie IDENTYCZNEGO celu nie resetuje zegara latencji —
-            # inaczej strategia powtarzająca cel na gęstych tickach nigdy
-            # nie doczekałaby się wypełnienia.
-            if pending is None or pending[1] != target:
+        if target is not None:
+            if target == position:
+                # Powrót do stanu bieżącego = ANULOWANIE zlecenia w locie.
+                # Bez tego strategia, która się rozmyśliła, i tak dostawała
+                # wypełnienie (zawyżony obrót, a więc i koszty).
+                pending = None
+            elif pending is None or pending[1] != target:
+                # Nowa decyzja zastępuje niewykonaną poprzednią (cancel-replace),
+                # ale ponowienie IDENTYCZNEGO celu nie resetuje zegara latencji —
+                # inaczej strategia powtarzająca cel na gęstych tickach nigdy
+                # nie doczekałaby się wypełnienia.
                 pending = (ts + exec_params.latency_ms, target)
 
     if force_close and position != 0.0 and bid is not None and ask is not None:

@@ -101,13 +101,29 @@ Harmonogram): odrzucony logon zanim jakakolwiek sesja się powiodła (złe
 hasło), błędna konfiguracja symboli, błędy zapisu na dysk. Wyzwalacz co
 5 min zostaje jako siatka bezpieczeństwa na awarie samego procesu.
 
+### Trwałość zapisu: części co 5 min (od 2026-07-25)
+
+Recorder zamyka plik (footer + zdjęcie `.partial`) **co 5 minut**, nie tylko
+na granicy godziny — nazwy to teraz `ticks-YYYYMMDD-HH-<sesja>-<część>.parquet`.
+Górna granica danych traconych przy twardym ubiciu procesu spadła z ~godziny
+do ~5 minut. Czytniki nic o tym nie wiedzą (dalej globują `ticks-*.parquet`).
+
+Osierocone `.partial` z ubitych sesji recorder przy starcie odsuwa na
+`.partial.orphan` — nie kasuje, bo to dowód straty; `sanity` je liczy i
+zgłasza jako ostrzeżenie. Znalezione 2026-07-25 sieroty (6 plików, ~2,6 MB,
+m.in. cała godzina 14 UTC z 17.07) są **nie do odzyskania** — Parquet bez
+footera nie ma indeksu row-groupów.
+
+Poniższa procedura zostaje jako higiena (5 minut też szkoda), ale nie jest
+już różnicą między „godzina danych" a „nic".
+
 ### Procedura wdrożenia nowej binarki (lekcja z 2026-07-17)
 
-Rotacja pliku godzinowego jest **leniwa**: stary plik zamyka się dopiero
-przy pierwszym ticku po pełnej godzinie (obserwowane ~40 s po). Wdrożenie
-2026-07-17 zatrzymało recordera o 15:00:35 UTC — sekundy PRZED rotacją —
-i plik godziny 14 został jako `.partial` bez stopki (godzina stracona;
-`Stop-ScheduledTask` dla procesu S4U bez konsoli to w praktyce twardy kill).
+Rotacja pliku była **leniwa**: stary plik zamykał się dopiero przy pierwszym
+ticku po pełnej godzinie (obserwowane ~40 s po). Wdrożenie 2026-07-17
+zatrzymało recordera o 15:00:35 UTC — sekundy PRZED rotacją — i plik godziny
+14 został jako `.partial` bez stopki (godzina stracona; `Stop-ScheduledTask`
+dla procesu S4U bez konsoli to w praktyce twardy kill).
 Dlatego przed zatrzymaniem **poczekaj, aż plik poprzedniej godziny zmieni
 rozszerzenie z `.partial` na `.parquet`** — dopiero wtedy w `.partial` jest
 tylko kilkadziesiąt sekund bieżącej godziny:
@@ -149,10 +165,11 @@ Get-ScheduledTask     -TaskName QuantlabRecorder | Get-ScheduledTaskInfo
 Unregister-ScheduledTask -TaskName QuantlabRecorder -Confirm:$false  # usunięcie
 ```
 
-**Ważne przy hard‑killu:** recorder rotuje plik godzinowy i dopisuje footer
-przy zamknięciu. Twarde ubicie procesu zostawia `.partial` bez footera —
-dane tej godziny przepadają. `Stop-ScheduledTask` wysyła sygnał zakończenia;
-jeśli recorder nie obsługuje go łagodnie, ostatnia godzina może być niepełna.
+**Ważne przy hard‑killu:** recorder dopisuje footer przy zamknięciu części.
+Twarde ubicie procesu zostawia `.partial` bez footera — te ticki przepadają.
+Od 2026-07-25 części zamykają się co 5 min, więc strata to minuty, nie
+godzina, ale `Stop-ScheduledTask` (sygnał zakończenia) dalej jest właściwym
+sposobem: domyka bieżącą część do zera strat.
 
 ---
 
