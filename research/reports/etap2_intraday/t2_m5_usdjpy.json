@@ -1,0 +1,111 @@
+{
+  "symbol": "USDJPY",
+  "bar_min": 5,
+  "cost_rt": 0.012,
+  "arms": {
+    "follow": {
+      "half1": {
+        "n": 3480,
+        "gross": -4.94,
+        "net": -46.7,
+        "hit": 0.496
+      },
+      "half2": {
+        "n": 3478,
+        "gross": 13.22,
+        "net": -28.52,
+        "hit": 0.497
+      }
+    },
+    "fade": {
+      "half1": {
+        "n": 3480,
+        "gross": 4.94,
+        "net": -36.82,
+        "hit": 0.501
+      },
+      "half2": {
+        "n": 3478,
+        "gross": -13.22,
+        "net": -54.96,
+        "hit": 0.5
+      }
+    },
+    "wal": {
+      "half1": {
+        "n": 3518,
+        "gross": -9.72,
+        "net": -51.94,
+        "hit": 0.507
+      },
+      "half2": {
+        "n": 3510,
+        "gross": 29.37,
+        "net": -12.75,
+        "hit": 0.53
+      }
+    },
+    "was": {
+      "half1": {
+        "n": 3518,
+        "gross": 9.72,
+        "net": -32.49,
+        "hit": 0.49
+      },
+      "half2": {
+        "n": 3510,
+        "gross": -29.37,
+        "net": -71.49,
+        "hit": 0.467
+      }
+    },
+    "shift_follow": {
+      "half1": {
+        "median_net": -42.12,
+        "n_seeds": 16
+      },
+      "half2": {
+        "median_net": -52.99,
+        "n_seeds": 16
+      }
+    },
+    "follow_c2": {
+      "half1": {
+        "n": 3480,
+        "gross": -4.94,
+        "net": -88.46,
+        "hit": 0.496
+      },
+      "half2": {
+        "n": 3478,
+        "gross": 13.22,
+        "net": -70.25,
+        "hit": 0.497
+      }
+    },
+    "shift_fade": {
+      "half1": {
+        "median_net": -41.16,
+        "n_seeds": 16
+      },
+      "half2": {
+        "median_net": -30.13,
+        "n_seeds": 16
+      }
+    },
+    "fade_c2": {
+      "half1": {
+        "n": 3480,
+        "gross": 4.94,
+        "net": -78.58,
+        "hit": 0.501
+      },
+      "half2": {
+        "n": 3478,
+        "gross": -13.22,
+        "net": -96.69,
+        "hit": 0.5
+      }
+    }
+  }
+}

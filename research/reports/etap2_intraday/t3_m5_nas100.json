@@ -1,0 +1,79 @@
+{
+  "symbol": "NAS100",
+  "bar_min": 5,
+  "cost_rt": 1.1,
+  "results": {
+    "fakeout_gated_c1": {
+      "half1": {
+        "gross": 181.1,
+        "net": 64.5,
+        "n_trades": 212
+      },
+      "half2": {
+        "gross": 397.5,
+        "net": 271.0,
+        "n_trades": 230
+      }
+    },
+    "fakeout_gated_c2": {
+      "half1": {
+        "gross": 181.1,
+        "net": -52.1,
+        "n_trades": 212
+      },
+      "half2": {
+        "gross": 397.5,
+        "net": 144.5,
+        "n_trades": 230
+      }
+    },
+    "fakeout_free_c1": {
+      "half1": {
+        "gross": -345.6,
+        "net": -500.7,
+        "n_trades": 282
+      },
+      "half2": {
+        "gross": -15.6,
+        "net": -177.3,
+        "n_trades": 294
+      }
+    },
+    "fakeout_free_c2": {
+      "half1": {
+        "gross": -345.6,
+        "net": -655.8,
+        "n_trades": 282
+      },
+      "half2": {
+        "gross": -15.6,
+        "net": -339.0,
+        "n_trades": 294
+      }
+    },
+    "AL": {
+      "half1": {
+        "net": 6698.6
+      },
+      "half2": {
+        "net": 14154.2
+      }
+    },
+    "AS": {
+      "half1": {
+        "net": -10273.6
+      },
+      "half2": {
+        "net": -17551.0
+      }
+    },
+    "flat": {
+      "half1": {
+        "net": 0.0
+      },
+      "half2": {
+        "net": 0.0
+      }
+    }
+  }
+}

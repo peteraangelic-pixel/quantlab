@@ -214,8 +214,18 @@ def compute_features(s: Session, p: Params) -> Features:
 NEUTRAL, IMPULSE, SLOWING, CHOP, AWAIT_BOUNCE, AWAIT_REBREAK, IN_TRADE = range(7)
 
 
-def run_phase(s: Session, p: Params, fakeout: bool, f: Features | None = None) -> np.ndarray:
-    """Pozycje {-1,0,1} per bar; pos[t] trzymana na zwrot close[t]→close[t+1]."""
+def run_phase(
+    s: Session,
+    p: Params,
+    fakeout: bool,
+    f: Features | None = None,
+    entry_gate: np.ndarray | None = None,
+) -> np.ndarray:
+    """Pozycje {-1,0,1} per bar; pos[t] trzymana na zwrot close[t]→close[t+1].
+
+    `entry_gate` (bool per bar, opcjonalna): wejście w pozycję dozwolone
+    tylko na barach z True (Etap 2: maska okien metronomu zmienności);
+    poza bramką wybicie jest ignorowane (powrót do NEUTRAL)."""
     f = compute_features(s, p) if f is None else f
     n = len(s.close)
     pos = np.zeros(n)
@@ -267,11 +277,13 @@ def run_phase(s: Session, p: Params, fakeout: bool, f: Features | None = None) -
                     bounce_seen = False
                     bounce_age = 0
                     state = AWAIT_BOUNCE
-                else:
+                elif entry_gate is None or entry_gate[t]:
                     trade_dir = brk_dir
                     entry_px = c
                     entry_t = t
                     state = IN_TRADE
+                else:
+                    state = NEUTRAL  # wybicie poza bramką czasową — odpuszczamy
             elif chop_age > p.chop_timeout:
                 state = NEUTRAL
         elif state == AWAIT_BOUNCE:
@@ -291,10 +303,13 @@ def run_phase(s: Session, p: Params, fakeout: bool, f: Features | None = None) -
             if retrace > p.bounce_hi:
                 state = NEUTRAL
             elif (brk_dir > 0 and c > brk_extreme) or (brk_dir < 0 and c < brk_extreme):
-                trade_dir = brk_dir
-                entry_px = c
-                entry_t = t
-                state = IN_TRADE
+                if entry_gate is None or entry_gate[t]:
+                    trade_dir = brk_dir
+                    entry_px = c
+                    entry_t = t
+                    state = IN_TRADE
+                else:
+                    state = NEUTRAL
             elif bounce_age > 2 * p.bounce_wait:
                 state = NEUTRAL
         if state == IN_TRADE:

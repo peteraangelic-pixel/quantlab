@@ -6,7 +6,7 @@
 //! kont tokenu (ctid ≠ login FIX).
 //!
 //! Użycie:
-//!   backfill <config.toml> <od> <do> [--out <katalog>]
+//!   backfill <config.toml> <od> <do> [--out <katalog>] [--period M1|M5|M15]
 //! gdzie <od>/<do> to UTC "YYYY-MM-DDTHH:MM" (do wyłącznie), np.
 //!   backfill config/recorder.toml 2026-07-16T01:00 2026-07-16T15:00
 
@@ -29,8 +29,9 @@ use serde::Deserialize;
 use tracing::{info, warn};
 
 const PRICE_SCALE: f64 = 100_000.0;
-/// Kawałek zapytania: 24 h M1 = 1440 barów — bezpiecznie poniżej limitów.
-const CHUNK_MS: i64 = 24 * 3_600_000;
+/// Kawałek zapytania: 1440 barów — bezpiecznie poniżej limitów serwera
+/// (dla M1 to 24 h; dla dłuższych okresów proporcjonalnie więcej czasu).
+const CHUNK_BARS: i64 = 1440;
 
 #[derive(Debug, Deserialize)]
 struct Cfg {
@@ -79,6 +80,7 @@ fn parse_utc(s: &str) -> Result<i64> {
 
 fn write_parquet(
     out_dir: &str,
+    period_name: &str,
     from_ms: i64,
     to_ms: i64,
     rows: &BTreeMap<(String, i64), (i64, Bar)>,
@@ -127,7 +129,8 @@ fn write_parquet(
 
     std::fs::create_dir_all(out_dir)?;
     let name = format!(
-        "bars-m1-{}-{}.parquet",
+        "bars-{}-{}-{}.parquet",
+        period_name.to_lowercase(),
         chrono::DateTime::from_timestamp_millis(from_ms)
             .unwrap()
             .format("%Y%m%d%H%M"),
@@ -141,7 +144,7 @@ fn write_parquet(
         .set_key_value_metadata(Some(vec![
             KeyValue::new("tool".to_string(), "backfill".to_string()),
             KeyValue::new("git_commit".to_string(), env!("GIT_HASH").to_string()),
-            KeyValue::new("period".to_string(), "M1".to_string()),
+            KeyValue::new("period".to_string(), period_name.to_string()),
             KeyValue::new("src".to_string(), "openapi_trendbars".to_string()),
         ]))
         .build();
@@ -161,8 +164,21 @@ async fn main() -> Result<()> {
         out_dir = args.remove(i + 1);
         args.remove(i);
     }
+    let mut period_name = "M1".to_string();
+    if let Some(i) = args.iter().position(|a| a == "--period") {
+        ensure!(i + 1 < args.len(), "--period wymaga wartości M1|M5|M15");
+        period_name = args.remove(i + 1).to_uppercase();
+        args.remove(i);
+    }
+    let (period, period_min) = match period_name.as_str() {
+        "M1" => (ProtoOaTrendbarPeriod::M1, 1i64),
+        "M5" => (ProtoOaTrendbarPeriod::M5, 5),
+        "M15" => (ProtoOaTrendbarPeriod::M15, 15),
+        other => bail!("nieobsługiwany okres: {other} (M1|M5|M15)"),
+    };
+    let chunk_ms = CHUNK_BARS * period_min * 60_000;
     if args.len() != 3 {
-        eprintln!("użycie: backfill <config.toml> <od: YYYY-MM-DDTHH:MM> <do> [--out dir]");
+        eprintln!("użycie: backfill <config.toml> <od: YYYY-MM-DDTHH:MM> <do> [--out dir] [--period M1|M5|M15]");
         std::process::exit(2);
     }
     let cfg: Cfg = toml::from_str(&std::fs::read_to_string(&args[0])?)
@@ -218,14 +234,14 @@ async fn main() -> Result<()> {
         let mut got = 0usize;
         let mut chunk_from = from_ms;
         while chunk_from < to_ms {
-            let chunk_to = (chunk_from + CHUNK_MS).min(to_ms);
+            let chunk_to = (chunk_from + chunk_ms).min(to_ms);
             // Serwer limituje tempo zapytań o historię (BLOCKED_PAYLOAD_TYPE
             // "rate limited") — stały odstęp + backoff wykładniczy na blokadę.
             tokio::time::sleep(std::time::Duration::from_millis(600)).await;
             let mut attempt = 0u32;
             let res = loop {
                 match s
-                    .get_trendbars(ctid, *sid, ProtoOaTrendbarPeriod::M1, chunk_from, chunk_to)
+                    .get_trendbars(ctid, *sid, period, chunk_from, chunk_to)
                     .await
                 {
                     Ok(r) => break r,
@@ -242,7 +258,7 @@ async fn main() -> Result<()> {
                 }
             };
             if res.has_more == Some(true) {
-                bail!("serwer uciął odpowiedź dla {name} — zmniejsz CHUNK_MS");
+                bail!("serwer uciął odpowiedź dla {name} — zmniejsz CHUNK_BARS");
             }
             for tb in &res.trendbar {
                 let Some(bar) = to_bar(tb) else {
@@ -256,11 +272,11 @@ async fn main() -> Result<()> {
             }
             chunk_from = chunk_to;
         }
-        info!("{name}: {got} barów M1");
+        info!("{name}: {got} barów {period_name}");
     }
     ensure!(!rows.is_empty(), "serwer nie zwrócił żadnych barów w zakresie");
 
-    let path = write_parquet(&out_dir, from_ms, to_ms, &rows)?;
+    let path = write_parquet(&out_dir, &period_name, from_ms, to_ms, &rows)?;
     println!(
         "zapisano {} barów ({} symboli) → {}",
         rows.len(),

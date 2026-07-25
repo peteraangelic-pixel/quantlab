@@ -1,0 +1,79 @@
+{
+  "symbol": "BTCUSD",
+  "bar_min": 1,
+  "cost_rt": 20.0,
+  "results": {
+    "fakeout_gated_c1": {
+      "half1": {
+        "gross": -6591.63,
+        "net": -8731.63,
+        "n_trades": 214
+      },
+      "half2": {
+        "gross": -809.52,
+        "net": -2609.52,
+        "n_trades": 180
+      }
+    },
+    "fakeout_gated_c2": {
+      "half1": {
+        "gross": -6591.63,
+        "net": -10871.63,
+        "n_trades": 214
+      },
+      "half2": {
+        "gross": -809.52,
+        "net": -4409.52,
+        "n_trades": 180
+      }
+    },
+    "fakeout_free_c1": {
+      "half1": {
+        "gross": -8953.52,
+        "net": -14333.52,
+        "n_trades": 538
+      },
+      "half2": {
+        "gross": -3900.45,
+        "net": -9800.45,
+        "n_trades": 590
+      }
+    },
+    "fakeout_free_c2": {
+      "half1": {
+        "gross": -8953.52,
+        "net": -19713.52,
+        "n_trades": 538
+      },
+      "half2": {
+        "gross": -3900.45,
+        "net": -15700.45,
+        "n_trades": 590
+      }
+    },
+    "AL": {
+      "half1": {
+        "net": 29586.29
+      },
+      "half2": {
+        "net": -19992.0
+      }
+    },
+    "AS": {
+      "half1": {
+        "net": -35986.29
+      },
+      "half2": {
+        "net": 16752.0
+      }
+    },
+    "flat": {
+      "half1": {
+        "net": 0.0
+      },
+      "half2": {
+        "net": 0.0
+      }
+    }
+  }
+}
