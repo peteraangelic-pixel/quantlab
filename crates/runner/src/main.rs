@@ -378,7 +378,11 @@ impl LiveState {
     }
 
     fn open_gate(&mut self, symbol: &str, qty: f64) -> Result<()> {
-        ensure!(!self.halt_opens, "otwarcia zatrzymane: {}", self.halt_reason);
+        ensure!(
+            !self.halt_opens,
+            "otwarcia zatrzymane: {}",
+            self.halt_reason
+        );
         safety::ensure_no_kill_switch()?;
         safety::check_qty(symbol, qty)?;
         let today = safety::today_utc();
@@ -411,7 +415,11 @@ impl LiveState {
         let volume = safety::volume_cents(qty_units)?;
         let cl_ord_id = format!("qlr{}-{}", now_ms(), agent_idx);
         let slot_symbol_id = self.agents[agent_idx].symbol_id;
-        let order_symbol_id = if slot_symbol_id != 0 { slot_symbol_id } else { self.symbol_id };
+        let order_symbol_id = if slot_symbol_id != 0 {
+            slot_symbol_id
+        } else {
+            self.symbol_id
+        };
         let agent = &self.agents[agent_idx].name;
         self.audit.append(json!({
             "event": "intent",
@@ -491,8 +499,15 @@ impl LiveState {
                 info!("odmowa otwarcia ({}): {e:#}", self.agents[idx].name);
                 return Ok(());
             }
-            self.send_order(sender, idx, PendingKind::Open, target.signum(), target.abs(), None)
-                .await
+            self.send_order(
+                sender,
+                idx,
+                PendingKind::Open,
+                target.signum(),
+                target.abs(),
+                None,
+            )
+            .await
         } else {
             // Zamknięcie (także krok pierwszy ewentualnego odwrócenia).
             let pos_id = self.agents[idx].position_id;
@@ -551,7 +566,10 @@ impl LiveState {
         let cl = order.client_order_id.as_deref().unwrap_or("");
         let Some(p) = &mut self.pending else {
             if e.execution_type != ProtoOaExecutionType::Swap as i32 {
-                warn!("exec bez oczekującego zlecenia (cl={cl}, typ={})", e.execution_type);
+                warn!(
+                    "exec bez oczekującego zlecenia (cl={cl}, typ={})",
+                    e.execution_type
+                );
             }
             return Ok(());
         };
@@ -587,8 +605,13 @@ impl LiveState {
             if !terminal {
                 return Ok(());
             }
-            let (agent_idx, kind, side_sign, filled, cl_ord_id) =
-                (p.agent_idx, p.kind, p.side_sign, p.filled_volume, p.cl_ord_id.clone());
+            let (agent_idx, kind, side_sign, filled, cl_ord_id) = (
+                p.agent_idx,
+                p.kind,
+                p.side_sign,
+                p.filled_volume,
+                p.cl_ord_id.clone(),
+            );
             let expected_volume = p.volume;
             self.pending = None;
 
@@ -623,7 +646,9 @@ impl LiveState {
                 }
                 PendingKind::Close => {
                     let cpd = deal.and_then(|d| d.close_position_detail.as_ref());
-                    let gross = cpd.map(|c| money(Some(c.gross_profit), digits)).unwrap_or(0.0);
+                    let gross = cpd
+                        .map(|c| money(Some(c.gross_profit), digits))
+                        .unwrap_or(0.0);
                     let swap = cpd.map(|c| money(Some(c.swap), digits)).unwrap_or(0.0);
                     let close_comm = commission;
                     let net = gross + swap + close_comm + agent.open_commission_usd;
@@ -673,12 +698,18 @@ impl LiveState {
 
     fn on_order_error(&mut self, e: &ProtoOaOrderErrorEvent) -> Result<()> {
         let Some(p) = &self.pending else {
-            warn!("ORDER_ERROR bez oczekującego zlecenia: {} {:?}", e.error_code, e.description);
+            warn!(
+                "ORDER_ERROR bez oczekującego zlecenia: {} {:?}",
+                e.error_code, e.description
+            );
             return Ok(());
         };
         let cl_ord_id = p.cl_ord_id.clone();
         self.pending = None;
-        warn!("zlecenie {cl_ord_id} odrzucone: {} {:?}", e.error_code, e.description);
+        warn!(
+            "zlecenie {cl_ord_id} odrzucone: {} {:?}",
+            e.error_code, e.description
+        );
         self.audit.append(json!({
             "event": "outcome", "cl_ord_id": cl_ord_id, "status": "rejected",
             "error_code": e.error_code, "note": e.description,
@@ -689,7 +720,9 @@ impl LiveState {
     /// Timeout zlecenia w locie = stan NIEPEWNY: audyt, stop otwarć,
     /// agent zamrożony do rekonsyliacji. NIE ponawiamy.
     fn check_pending_timeout(&mut self) -> Result<()> {
-        let Some(p) = &self.pending else { return Ok(()) };
+        let Some(p) = &self.pending else {
+            return Ok(());
+        };
         if now_ms() - p.sent_ts_ms < self.order_timeout_ms {
             return Ok(());
         }
@@ -727,7 +760,10 @@ async fn connect_auth(cfg: &Cfg) -> Result<(CTraderSession, i64)> {
     safety::check_host(host)?;
     let port = cfg.port.context("brak `port`")?;
     let client_id = cfg.client_id.as_deref().context("brak `client_id`")?;
-    let client_secret = cfg.client_secret.as_deref().context("brak `client_secret`")?;
+    let client_secret = cfg
+        .client_secret
+        .as_deref()
+        .context("brak `client_secret`")?;
     let access_token = cfg.access_token.as_deref().context("brak `access_token`")?;
     let cfg_id = cfg
         .ctid_trader_account_id
@@ -739,8 +775,7 @@ async fn connect_auth(cfg: &Cfg) -> Result<(CTraderSession, i64)> {
     let mut found: Option<(i64, i64)> = None; // (ctid, login)
     for a in &accounts {
         let login = a.trader_login.unwrap_or(-1);
-        if (login == cfg_id || a.ctid_trader_account_id as i64 == cfg_id)
-            && a.is_live != Some(true)
+        if (login == cfg_id || a.ctid_trader_account_id as i64 == cfg_id) && a.is_live != Some(true)
         {
             found = Some((a.ctid_trader_account_id as i64, login));
         }
@@ -830,7 +865,9 @@ async fn run(cfg: Cfg, args: &[String]) -> Result<()> {
         cfg.runner.qty,
         st.max_open_positions,
         st.max_daily_orders,
-        duration_min.map(|d| format!(", czas {d} min")).unwrap_or_default()
+        duration_min
+            .map(|d| format!(", czas {d} min"))
+            .unwrap_or_default()
     );
 
     let deadline = duration_min.map(|d| now_ms() + d * 60_000);
@@ -979,7 +1016,10 @@ async fn run(cfg: Cfg, args: &[String]) -> Result<()> {
             "halt_reason": st.halt_reason,
         }),
     )?;
-    println!("=== KONIEC SESJI ({session_min} min, {} ticków) ===", st.ticks);
+    println!(
+        "=== KONIEC SESJI ({session_min} min, {} ticków) ===",
+        st.ticks
+    );
     for a in final_stats["agents"].as_array().into_iter().flatten() {
         println!(
             "  {} [{}] trades={} net={:+.2} USD pos={}",
@@ -1067,7 +1107,9 @@ async fn reconcile(cfg: Cfg, args: &[String]) -> Result<()> {
         println!("audyt czysty: brak niepewnych zleceń");
     } else {
         let from = unresolved.iter().map(|u| u.ts_ms).min().unwrap_or(0) - 3_600_000;
-        let orders = session.order_list(account_id, from.max(0), now_ms() + 60_000).await?;
+        let orders = session
+            .order_list(account_id, from.max(0), now_ms() + 60_000)
+            .await?;
         println!("historia zleceń: {} wpisów", orders.len());
         for u in &unresolved {
             let found = orders
@@ -1084,7 +1126,10 @@ async fn reconcile(cfg: Cfg, args: &[String]) -> Result<()> {
                     };
                     println!(
                         "  {} → {status} (vol {} px {:?} pos {:?})",
-                        u.cl_ord_id, o.executed_volume.unwrap_or(0), o.execution_price, o.position_id
+                        u.cl_ord_id,
+                        o.executed_volume.unwrap_or(0),
+                        o.execution_price,
+                        o.position_id
                     );
                     if safety::is_terminal(status) {
                         audit.append(json!({
@@ -1097,7 +1142,10 @@ async fn reconcile(cfg: Cfg, args: &[String]) -> Result<()> {
                     }
                 }
                 None => {
-                    println!("  {} → serwer nie zna zlecenia — uznaję za NIEwysłane", u.cl_ord_id);
+                    println!(
+                        "  {} → serwer nie zna zlecenia — uznaję za NIEwysłane",
+                        u.cl_ord_id
+                    );
                     audit.append(json!({
                         "event": "outcome", "cl_ord_id": u.cl_ord_id,
                         "status": "unknown", "note": "reconcile: brak w order_list",
@@ -1151,7 +1199,11 @@ fn arg_val<T: std::str::FromStr>(args: &[String], name: &str, default: T) -> Res
 where
     T::Err: std::fmt::Display,
 {
-    match args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)) {
+    match args
+        .iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+    {
         Some(v) => v
             .parse()
             .map_err(|e| anyhow::anyhow!("{name}: niepoprawna wartość ({e})")),
@@ -1184,7 +1236,14 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
 
     // Sloty live + kontrole losowe (decydują w tych samych rundach).
     let mut slots: Vec<AgentSlot> = (0..max_pos)
-        .map(|i| AgentSlot::new(&format!("llm_slot_{i:02}"), Mode::Live, Box::new(Idle), "LLM"))
+        .map(|i| {
+            AgentSlot::new(
+                &format!("llm_slot_{i:02}"),
+                Mode::Live,
+                Box::new(Idle),
+                "LLM",
+            )
+        })
         .collect();
     for s in &mut slots {
         s.symbol = String::new();
@@ -1223,7 +1282,8 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
     let mut queue: std::collections::VecDeque<QueuedAction> = Default::default();
     let mut decision_task: Option<tokio::task::JoinHandle<Result<String>>> = None;
     let mut next_round_ms = 0i64;
-    let (mut rounds, mut ok_rounds, mut invalid_rounds, mut error_rounds) = (0u32, 0u32, 0u32, 0u32);
+    let (mut rounds, mut ok_rounds, mut invalid_rounds, mut error_rounds) =
+        (0u32, 0u32, 0u32, 0u32);
     let mut action_counts: std::collections::HashMap<String, u32> = Default::default();
     let deadline = now_ms() + duration_min * 60_000;
     let mut last_sample_ms = 0i64;
@@ -1241,7 +1301,10 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
             Ok(x) => x,
             Err(e) => {
                 reconnects += 1;
-                ensure!(reconnects <= 10, "połączenie nieosiągalne po 10 próbach: {e:#}");
+                ensure!(
+                    reconnects <= 10,
+                    "połączenie nieosiągalne po 10 próbach: {e:#}"
+                );
                 warn!("łączenie nieudane ({e:#}) — próba {reconnects}/10 za 5 s");
                 tokio::time::sleep(Duration::from_secs(5)).await;
                 continue;
@@ -1281,7 +1344,10 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
         session
             .subscribe_spots(ctid, universe.iter().map(|u| u.id).collect())
             .await?;
-        info!("subskrypcja koszyka: {:?}", universe.iter().map(|u| &u.name).collect::<Vec<_>>());
+        info!(
+            "subskrypcja koszyka: {:?}",
+            universe.iter().map(|u| &u.name).collect::<Vec<_>>()
+        );
 
         let sender = session.sender();
         let hb = sender.clone();
@@ -1485,7 +1551,10 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
             t.abort();
         }
         reconnects += 1;
-        ensure!(reconnects <= 10, "sesja zrywana zbyt często ({disconnect_reason})");
+        ensure!(
+            reconnects <= 10,
+            "sesja zrywana zbyt często ({disconnect_reason})"
+        );
         warn!("rozłączono ({disconnect_reason}) — reconnect {reconnects}/10 za 5 s");
         tokio::time::sleep(Duration::from_secs(5)).await;
     }
@@ -1496,10 +1565,15 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
 
     let llm_net: f64 = st.agents.iter().map(|a| a.realized_net_usd).sum();
     let llm_trades: u32 = st.agents.iter().map(|a| a.round_trips * 2).sum();
-    let ctl_summary: Vec<Value> = controls.iter().map(|c| json!({
-        "name": c.name, "net_usd": c.equity_usd(&universe, &st.quotes),
-        "trades": c.trades(), "open_at_end": c.open.len(),
-    })).collect();
+    let ctl_summary: Vec<Value> = controls
+        .iter()
+        .map(|c| {
+            json!({
+                "name": c.name, "net_usd": c.equity_usd(&universe, &st.quotes),
+                "trades": c.trades(), "open_at_end": c.open.len(),
+            })
+        })
+        .collect();
     let session_min = (now_ms() - st.session_start_ms) / 60_000;
     let entry = json!({
         "kind": "llm_arena_session",
@@ -1531,7 +1605,10 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
         );
     }
     if st.halt_opens {
-        println!("UWAGA: halt otwarć: {} — reconcile --audit {audit_path}", st.halt_reason);
+        println!(
+            "UWAGA: halt otwarć: {} — reconcile --audit {audit_path}",
+            st.halt_reason
+        );
     }
     Ok(())
 }
@@ -1547,14 +1624,20 @@ fn enqueue_decision(
     match decision {
         llm::Decision::OpenLong(sym) => {
             if let Some(ix) = universe.iter().position(|u| u.name == sym) {
-                queue.push_back(QueuedAction::Open { symbol_ix: ix, sign: 1.0 });
+                queue.push_back(QueuedAction::Open {
+                    symbol_ix: ix,
+                    sign: 1.0,
+                });
             } else {
                 warn!("model wskazał symbol spoza koszyka: {sym}");
             }
         }
         llm::Decision::OpenShort(sym) => {
             if let Some(ix) = universe.iter().position(|u| u.name == sym) {
-                queue.push_back(QueuedAction::Open { symbol_ix: ix, sign: -1.0 });
+                queue.push_back(QueuedAction::Open {
+                    symbol_ix: ix,
+                    sign: -1.0,
+                });
             } else {
                 warn!("model wskazał symbol spoza koszyka: {sym}");
             }
@@ -1602,7 +1685,8 @@ async fn apply_action(
             }
             st.agents[idx].symbol = name;
             st.agents[idx].symbol_id = u.id;
-            st.send_order(sender, idx, PendingKind::Open, sign, qty, None).await
+            st.send_order(sender, idx, PendingKind::Open, sign, qty, None)
+                .await
         }
         QueuedAction::Close { slot } => {
             let current = st.agents[slot].position_units;
@@ -1610,8 +1694,15 @@ async fn apply_action(
                 return Ok(()); // wyścig: pozycja już zamknięta
             }
             let pos_id = st.agents[slot].position_id;
-            st.send_order(sender, slot, PendingKind::Close, -current.signum(), current.abs(), pos_id)
-                .await
+            st.send_order(
+                sender,
+                slot,
+                PendingKind::Close,
+                -current.signum(),
+                current.abs(),
+                pos_id,
+            )
+            .await
         }
     }
 }
@@ -1664,13 +1755,20 @@ async fn scan(cfg: Cfg, args: &[String]) -> Result<()> {
         })
         .collect();
     cand.sort_by(|a, b| a.1.cmp(&b.1));
-    println!("kandydatów krypto: {} (z {} symboli)", cand.len(), symbols.len());
+    println!(
+        "kandydatów krypto: {} (z {} symboli)",
+        cand.len(),
+        symbols.len()
+    );
 
     let ids: Vec<i64> = cand.iter().map(|c| c.0).collect();
     let details = session.symbols_by_id(ctid, ids.clone()).await?;
     let mut minvol: std::collections::HashMap<i64, (i64, i64)> = Default::default();
     for d in &details {
-        minvol.insert(d.symbol_id, (d.min_volume.unwrap_or(0), d.step_volume.unwrap_or(0)));
+        minvol.insert(
+            d.symbol_id,
+            (d.min_volume.unwrap_or(0), d.step_volume.unwrap_or(0)),
+        );
     }
 
     session.subscribe_spots(ctid, ids).await?;
@@ -1681,7 +1779,9 @@ async fn scan(cfg: Cfg, args: &[String]) -> Result<()> {
         let ev = tokio::time::timeout(Duration::from_secs(5), session.next_event()).await;
         let Ok(Ok(ev)) = ev else { continue };
         if let Event::Spot(s) = ev {
-            let e = stats.entry(s.symbol_id).or_insert((0, 0.0, 0.0, Vec::new()));
+            let e = stats
+                .entry(s.symbol_id)
+                .or_insert((0, 0.0, 0.0, Vec::new()));
             if let Some(b) = s.bid {
                 e.1 = b as f64 / PRICE_SCALE;
             }
@@ -1698,7 +1798,9 @@ async fn scan(cfg: Cfg, args: &[String]) -> Result<()> {
 
     let mut rows: Vec<(String, i64, u64, f64, f64, i64, i64)> = Vec::new();
     for (id, name) in &cand {
-        let Some((ticks, bid, ask, spreads)) = stats.get(id) else { continue };
+        let Some((ticks, bid, ask, spreads)) = stats.get(id) else {
+            continue;
+        };
         if *ticks == 0 {
             continue;
         }
@@ -1736,8 +1838,7 @@ fn usage() -> ! {
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info".into()),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -1745,8 +1846,7 @@ async fn main() -> Result<()> {
         usage();
     }
     let cfg: Cfg = toml::from_str(
-        &std::fs::read_to_string(&args[0])
-            .with_context(|| format!("brak configu: {}", args[0]))?,
+        &std::fs::read_to_string(&args[0]).with_context(|| format!("brak configu: {}", args[0]))?,
     )
     .context("parsowanie configu")?;
     match args[1].as_str() {
@@ -1851,7 +1951,10 @@ report_interval_min = 5
             st.open_gate(&sym, 5.0).is_err(),
             "5 BTC musi odbić się od sufitu 0.5"
         );
-        assert!(st.open_gate(&sym, 0.4).is_ok(), "0.4 BTC mieści się w sufycie");
+        assert!(
+            st.open_gate(&sym, 0.4).is_ok(),
+            "0.4 BTC mieści się w sufycie"
+        );
         // Kontrola negatywna: to samo qty pod symbolem runnera przechodzi —
         // czyli test faktycznie mierzy, KTÓRY symbol trafia do bramki.
         let runner_sym = st.symbol.clone();

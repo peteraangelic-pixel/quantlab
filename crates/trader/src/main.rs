@@ -355,7 +355,9 @@ async fn connect_trade(fx: &FixSection) -> Result<(FixSender, FixReceiver)> {
     let (tx, mut rx) = connect(&cfg).await?;
     tx.logon(&cfg).await?;
     loop {
-        let msg = next_msg(&tx, &mut rx).await.context("czekanie na logon TRADE")?;
+        let msg = next_msg(&tx, &mut rx)
+            .await
+            .context("czekanie na logon TRADE")?;
         match msg.msg_type() {
             "A" => {
                 info!("TRADE: zalogowano ({}:{})", fx.host, fx.trade_port);
@@ -413,7 +415,9 @@ async fn fetch_positions(tx: &FixSender, rx: &mut FixReceiver) -> Result<Vec<Pos
     let mut out = Vec::new();
     let mut total: Option<usize> = None;
     loop {
-        let msg = next_msg(tx, rx).await.context("czekanie na PositionReport")?;
+        let msg = next_msg(tx, rx)
+            .await
+            .context("czekanie na PositionReport")?;
         if msg.msg_type() != "AP" {
             warn!("pozycje: ignoruję {} ({:?})", msg.msg_type(), msg.get(58));
             continue;
@@ -572,7 +576,9 @@ async fn wait_terminal(
 ) -> Result<(String, Option<String>)> {
     let mut pos_id: Option<String> = None;
     loop {
-        let msg = next_msg(tx, rx).await.context("czekanie na ExecutionReport")?;
+        let msg = next_msg(tx, rx)
+            .await
+            .context("czekanie na ExecutionReport")?;
         match classify_exec(&msg, cl_ord_id) {
             ExecStep::Ignored => {
                 if msg.msg_type() != "8" {
@@ -626,7 +632,10 @@ async fn open_gate(
         unresolved.is_empty(),
         "w audycie {} niepewnych zleceń ({:?}) — najpierw: trader <config> reconcile",
         unresolved.len(),
-        unresolved.iter().map(|i| i.cl_ord_id.clone()).collect::<Vec<_>>()
+        unresolved
+            .iter()
+            .map(|i| i.cl_ord_id.clone())
+            .collect::<Vec<_>>()
     );
     let today = intents_on_day(&text, &today_utc());
     ensure!(
@@ -660,7 +669,9 @@ async fn reconcile(
         println!("wyjaśniam {} (35=H)…", intent.cl_ord_id);
         tx.send("H", status_request_body(intent)).await?;
         loop {
-            let msg = next_msg(tx, rx).await.context("czekanie na status zlecenia")?;
+            let msg = next_msg(tx, rx)
+                .await
+                .context("czekanie na status zlecenia")?;
             match msg.msg_type() {
                 "8" => {
                     if msg.get(11) != Some(intent.cl_ord_id.as_str()) {
@@ -740,15 +751,17 @@ fn usage() -> ! {
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info".into()),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
 
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut symbols_path = "data/ticks/fix_symbols.tsv".to_string();
     let mut audit_path = "data/trader_audit.jsonl".to_string();
-    for (flag, target) in [("--symbols", &mut symbols_path), ("--audit", &mut audit_path)] {
+    for (flag, target) in [
+        ("--symbols", &mut symbols_path),
+        ("--audit", &mut audit_path),
+    ] {
         if let Some(i) = args.iter().position(|a| a == flag) {
             ensure!(i + 1 < args.len(), "{flag} wymaga ścieżki");
             *target = args.remove(i + 1);
@@ -759,8 +772,7 @@ async fn main() -> Result<()> {
         usage();
     }
     let cfg: Cfg = toml::from_str(
-        &std::fs::read_to_string(&args[0])
-            .with_context(|| format!("brak configu: {}", args[0]))?,
+        &std::fs::read_to_string(&args[0]).with_context(|| format!("brak configu: {}", args[0]))?,
     )
     .context("parsowanie configu")?;
     let sym = SymbolMap::load(&symbols_path)?;
@@ -804,7 +816,10 @@ async fn main() -> Result<()> {
                 close_pos.as_deref(),
             )
             .await?;
-            println!("wynik: OrdStatus={status} pos_id={}", pos.as_deref().unwrap_or("-"));
+            println!(
+                "wynik: OrdStatus={status} pos_id={}",
+                pos.as_deref().unwrap_or("-")
+            );
         }
         "close" => {
             if args.len() < 3 {
@@ -853,7 +868,10 @@ async fn main() -> Result<()> {
                 None,
             )
             .await?;
-            ensure!(status == "2", "otwarcie nie wypełnione (OrdStatus={status})");
+            ensure!(
+                status == "2",
+                "otwarcie nie wypełnione (OrdStatus={status})"
+            );
             let pos_id = pos.context("brak pos_id w raporcie otwarcia")?;
 
             // Od tego miejsca pozycja ISTNIEJE — każda ścieżka błędu próbuje
@@ -883,7 +901,10 @@ async fn main() -> Result<()> {
                     Some(&pos_id),
                 )
                 .await?;
-                ensure!(status == "2", "zamknięcie nie wypełnione (OrdStatus={status})");
+                ensure!(
+                    status == "2",
+                    "zamknięcie nie wypełnione (OrdStatus={status})"
+                );
                 Ok(())
             }
             .await;
@@ -917,8 +938,10 @@ async fn main() -> Result<()> {
                 !end.iter().any(|p| p.id == pos_id),
                 "pozycja {pos_id} nadal otwarta!"
             );
-            println!("SMOKE OK: cykl otwórz→zweryfikuj→zamknij przeszedł (audyt: {}).",
-                audit.path.display());
+            println!(
+                "SMOKE OK: cykl otwórz→zweryfikuj→zamknij przeszedł (audyt: {}).",
+                audit.path.display()
+            );
         }
         _ => usage(),
     }
@@ -948,7 +971,10 @@ mod tests {
         assert!(check_qty("XAUUSD", 20.01).is_err());
         assert!(check_qty("XAUUSD", 0.0).is_err());
         assert!(check_qty("EURUSD", 100_000.0).is_ok());
-        assert!(check_qty("GBPJPY", 0.01).is_err(), "symbol spoza listy = odmowa");
+        assert!(
+            check_qty("GBPJPY", 0.01).is_err(),
+            "symbol spoza listy = odmowa"
+        );
     }
 
     #[test]
@@ -988,7 +1014,11 @@ mod tests {
 {"event":"outcome","cl_ord_id":"c","status":"0","ts_ms":7}"#;
         let u = unresolved_intents(audit);
         let ids: Vec<_> = u.iter().map(|i| i.cl_ord_id.as_str()).collect();
-        assert_eq!(ids, vec!["b", "c"], "a rozwiązane; b niepewne; c bez statusu terminalnego");
+        assert_eq!(
+            ids,
+            vec!["b", "c"],
+            "a rozwiązane; b niepewne; c bez statusu terminalnego"
+        );
         assert_eq!(u[0].symbol_id, 41);
         assert_eq!(u[0].side, "2");
     }
@@ -1006,10 +1036,7 @@ mod tests {
 
     /// ExecutionReport zbudowany prawdziwym enkoderem ramek FIX.
     fn exec_report(fields: &[(u32, &str)]) -> RawMsg {
-        let body: Vec<(u32, String)> = fields
-            .iter()
-            .map(|(t, v)| (*t, v.to_string()))
-            .collect();
+        let body: Vec<(u32, String)> = fields.iter().map(|(t, v)| (*t, v.to_string())).collect();
         let frame = fix::msg::build("8", 7, "sender", "cServer", "TRADE", "TRADE", &body);
         fix::msg::parse(&frame)
     }
@@ -1043,7 +1070,13 @@ mod tests {
         let foreign = exec_report(&[(11, "ql-OBCE"), (39, "2")]);
         assert_eq!(classify_exec(&foreign, "ql-1"), ExecStep::Ignored);
         let heartbeat = fix::msg::parse(&fix::msg::build(
-            "0", 8, "sender", "cServer", "TRADE", "TRADE", &[],
+            "0",
+            8,
+            "sender",
+            "cServer",
+            "TRADE",
+            "TRADE",
+            &[],
         ));
         assert_eq!(classify_exec(&heartbeat, "ql-1"), ExecStep::Ignored);
     }
@@ -1059,7 +1092,10 @@ mod tests {
             "TRADE",
             &[(58, "bad order".to_string())],
         ));
-        assert_eq!(classify_exec(&rej, "ql-1"), ExecStep::Reject("bad order".into()));
+        assert_eq!(
+            classify_exec(&rej, "ql-1"),
+            ExecStep::Reject("bad order".into())
+        );
     }
 
     #[test]

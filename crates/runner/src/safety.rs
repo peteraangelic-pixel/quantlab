@@ -60,7 +60,10 @@ pub fn check_qty(symbol: &str, qty: f64) -> Result<()> {
     ensure!(qty > 0.0, "qty musi być dodatnie");
     let cap = max_qty(symbol)
         .with_context(|| format!("symbol {symbol} poza listą dozwolonych — odmowa"))?;
-    ensure!(qty <= cap, "qty {qty} > twardy sufit {cap} dla {symbol} — odmowa");
+    ensure!(
+        qty <= cap,
+        "qty {qty} > twardy sufit {cap} dla {symbol} — odmowa"
+    );
     Ok(())
 }
 
@@ -104,7 +107,10 @@ impl Audit {
 
 /// Statusy terminalne w audycie runnera (warstwa Open API).
 pub fn is_terminal(status: &str) -> bool {
-    matches!(status, "filled" | "rejected" | "cancelled" | "expired" | "unknown")
+    matches!(
+        status,
+        "filled" | "rejected" | "cancelled" | "expired" | "unknown"
+    )
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -175,7 +181,10 @@ mod tests {
         assert!(check_qty("XAUUSD", 20.0).is_ok());
         assert!(check_qty("XAUUSD", 20.01).is_err());
         assert!(check_qty("XAUUSD", 0.0).is_err());
-        assert!(check_qty("GBPJPY", 0.01).is_err(), "symbol spoza listy = odmowa");
+        assert!(
+            check_qty("GBPJPY", 0.01).is_err(),
+            "symbol spoza listy = odmowa"
+        );
     }
 
     #[test]
@@ -183,7 +192,10 @@ mod tests {
         assert_eq!(volume_cents(1.0).unwrap(), 100);
         assert_eq!(volume_cents(0.5).unwrap(), 50);
         assert_eq!(volume_cents(20.0).unwrap(), 2000);
-        assert!(volume_cents(0.001).is_err(), "zaokrąglenie do zera = odmowa");
+        assert!(
+            volume_cents(0.001).is_err(),
+            "zaokrąglenie do zera = odmowa"
+        );
     }
 
     #[test]

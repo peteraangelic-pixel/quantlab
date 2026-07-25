@@ -26,13 +26,21 @@ fn field<'a>(toml: &'a str, key: &str) -> Option<&'a str> {
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt().with_env_filter("info").init();
-    let path = std::env::args().nth(1).context("podaj ścieżkę do config.toml")?;
+    let path = std::env::args()
+        .nth(1)
+        .context("podaj ścieżkę do config.toml")?;
     let txt = std::fs::read_to_string(&path)?;
     let host = field(&txt, "host").context("brak host")?.to_string();
     let port: u16 = field(&txt, "port").context("brak port")?.parse()?;
-    let client_id = field(&txt, "client_id").context("brak client_id")?.to_string();
-    let client_secret = field(&txt, "client_secret").context("brak client_secret")?.to_string();
-    let access_token = field(&txt, "access_token").context("brak access_token")?.to_string();
+    let client_id = field(&txt, "client_id")
+        .context("brak client_id")?
+        .to_string();
+    let client_secret = field(&txt, "client_secret")
+        .context("brak client_secret")?
+        .to_string();
+    let access_token = field(&txt, "access_token")
+        .context("brak access_token")?
+        .to_string();
     let account_id: i64 = field(&txt, "ctid_trader_account_id")
         .context("brak ctid_trader_account_id")?
         .parse()?;
@@ -64,7 +72,10 @@ async fn main() -> Result<()> {
                 let res = ProtoOaGetAccountListByAccessTokenRes::decode(
                     frame.payload.as_deref().unwrap_or_default(),
                 )?;
-                println!("konta przypięte do tokenu: {}", res.ctid_trader_account.len());
+                println!(
+                    "konta przypięte do tokenu: {}",
+                    res.ctid_trader_account.len()
+                );
                 for a in &res.ctid_trader_account {
                     println!(
                         "  ctidTraderAccountId={} traderLogin={:?} live={:?}",
@@ -82,8 +93,8 @@ async fn main() -> Result<()> {
             _ => continue,
         }
     }
-    let ctid_id = ctid_id
-        .with_context(|| format!("token nie obejmuje konta demo o loginie {account_id}"))?;
+    let ctid_id =
+        ctid_id.with_context(|| format!("token nie obejmuje konta demo o loginie {account_id}"))?;
     let account_id = ctid_id as i64;
     s.account_auth(&access_token, account_id).await?;
     println!("account auth (ctid {account_id}): OK");

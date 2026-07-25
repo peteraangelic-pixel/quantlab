@@ -114,7 +114,10 @@ pub async fn connect(host: &str, port: u16) -> Result<CTraderSession> {
         .with_context(|| format!("TCP connect {host}:{port}"))?;
     tcp.set_nodelay(true)?;
     let server_name = ServerName::try_from(host.to_string())?;
-    let tls = connector.connect(server_name, tcp).await.context("TLS handshake")?;
+    let tls = connector
+        .connect(server_name, tcp)
+        .await
+        .context("TLS handshake")?;
 
     let boxed: Box<dyn Stream> = Box::new(tls);
     let (reader, mut writer) = tokio::io::split(boxed);

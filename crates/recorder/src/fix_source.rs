@@ -158,9 +158,10 @@ impl Drop for AbortOnDrop {
 }
 
 pub async fn run(cfg: Config) -> Result<()> {
-    let f = cfg.fix.as_ref().context(
-        "brak sekcji [fix] w configu — patrz config/recorder.example.toml",
-    )?;
+    let f = cfg
+        .fix
+        .as_ref()
+        .context("brak sekcji [fix] w configu — patrz config/recorder.example.toml")?;
     anyhow::ensure!(
         !f.password.is_empty(),
         "puste pole `password` w [fix] — wpisz hasło konta cTrader (demo)"
@@ -249,10 +250,7 @@ async fn run_session(
                 break;
             }
             "5" | "3" => {
-                return logon_reject(
-                    *ever_logged_on,
-                    msg.get(58).unwrap_or("(brak powodu)"),
-                )
+                return logon_reject(*ever_logged_on, msg.get(58).unwrap_or("(brak powodu)"))
             }
             other => warn!("FIX: nieoczekiwany typ {other} przed logonem"),
         }
@@ -265,9 +263,15 @@ async fn run_session(
             Err(end) => return end,
         }
     }
-    let map = symbols.as_ref().expect("mapowanie symboli przed chwilą ustalone");
+    let map = symbols
+        .as_ref()
+        .expect("mapowanie symboli przed chwilą ustalone");
 
-    info!("FIX: subskrybuję {} symboli: {:?}", map.ids.len(), cfg.symbols);
+    info!(
+        "FIX: subskrybuję {} symboli: {:?}",
+        map.ids.len(),
+        cfg.symbols
+    );
     if let Err(e) = tx.market_data_request("md-1", &map.ids).await {
         return retry(e);
     }
@@ -387,8 +391,11 @@ async fn resolve_symbols(
     tx: &FixSender,
     rx: &mut FixReceiver,
 ) -> Result<SymbolMap, SessionEnd> {
-    let mut name_to_id: HashMap<String, i64> =
-        f.symbol_ids.iter().map(|(k, v)| (k.to_uppercase(), *v)).collect();
+    let mut name_to_id: HashMap<String, i64> = f
+        .symbol_ids
+        .iter()
+        .map(|(k, v)| (k.to_uppercase(), *v))
+        .collect();
     if name_to_id.len() < cfg.symbols.len() {
         if let Err(e) = tx.security_list().await {
             return Err(retry(e));
@@ -399,10 +406,9 @@ async fn resolve_symbols(
                 match m.msg_type() {
                     "y" => return anyhow::Ok(m),
                     "0" | "1" => continue,
-                    "3" | "j" => anyhow::bail!(
-                        "FIX: SecurityList odrzucony: {}",
-                        m.get(58).unwrap_or("?")
-                    ),
+                    "3" | "j" => {
+                        anyhow::bail!("FIX: SecurityList odrzucony: {}", m.get(58).unwrap_or("?"))
+                    }
                     t => {
                         warn!("FIX: pomijam {t} w oczekiwaniu na SecurityList");
                         continue;
@@ -431,7 +437,10 @@ async fn resolve_symbols(
         if let Err(e) = std::fs::write(&dump_path, dump) {
             return Err(fatal(e.into()));
         }
-        info!("FIX: SecurityList — {} symboli (zrzut: {dump_path})", listed.len());
+        info!(
+            "FIX: SecurityList — {} symboli (zrzut: {dump_path})",
+            listed.len()
+        );
         for (id, name) in listed {
             if let Some(n) = name {
                 name_to_id.entry(n.to_uppercase()).or_insert(id);
@@ -491,7 +500,10 @@ mod tests {
 
     fn raw(fields: Vec<(u32, &str)>) -> RawMsg {
         RawMsg {
-            fields: fields.into_iter().map(|(t, v)| (t, v.to_string())).collect(),
+            fields: fields
+                .into_iter()
+                .map(|(t, v)| (t, v.to_string()))
+                .collect(),
         }
     }
 

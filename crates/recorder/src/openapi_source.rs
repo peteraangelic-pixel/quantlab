@@ -15,7 +15,10 @@ pub async fn run(cfg: Config) -> Result<()> {
     let host = cfg.host.as_deref().context("brak pola `host` (openapi)")?;
     let port = cfg.port.context("brak pola `port` (openapi)")?;
     let client_id = cfg.client_id.as_deref().context("brak `client_id`")?;
-    let client_secret = cfg.client_secret.as_deref().context("brak `client_secret`")?;
+    let client_secret = cfg
+        .client_secret
+        .as_deref()
+        .context("brak `client_secret`")?;
     let access_token = cfg.access_token.as_deref().context("brak `access_token`")?;
     let account_id = cfg
         .ctid_trader_account_id
@@ -32,7 +35,11 @@ pub async fn run(cfg: Config) -> Result<()> {
     let all_symbols = session.symbols_list(account_id).await?;
     let by_name: HashMap<String, i64> = all_symbols
         .iter()
-        .filter_map(|s| s.symbol_name.clone().map(|n| (n.to_uppercase(), s.symbol_id)))
+        .filter_map(|s| {
+            s.symbol_name
+                .clone()
+                .map(|n| (n.to_uppercase(), s.symbol_id))
+        })
         .collect();
     let mut id_to_name: HashMap<i64, String> = HashMap::new();
     let mut ids = Vec::new();

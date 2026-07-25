@@ -259,11 +259,19 @@ impl TickSink {
 
     fn close_part(&mut self) -> Result<()> {
         if let Some(p) = self.part.take() {
-            let OpenPart { writer, hour_key, path, .. } = p;
+            let OpenPart {
+                writer,
+                hour_key,
+                path,
+                ..
+            } = p;
             writer.close()?;
             let final_path = path.with_extension(""); // zdejmuje ".partial"
             std::fs::rename(&path, &final_path)?;
-            info!("zamknięto część godziny {hour_key}: {}", final_path.display());
+            info!(
+                "zamknięto część godziny {hour_key}: {}",
+                final_path.display()
+            );
         }
         Ok(())
     }
@@ -353,7 +361,11 @@ mod tests {
         assert_eq!(rows, 5);
 
         let names = files(dir.path(), ".parquet");
-        assert_eq!(names.len(), 2, "oczekuję po pliku na godzinę, mam {names:?}");
+        assert_eq!(
+            names.len(),
+            2,
+            "oczekuję po pliku na godzinę, mam {names:?}"
+        );
         assert!(names[0].starts_with("ticks-20260725-14-"), "{names:?}");
         assert!(names[1].starts_with("ticks-20260725-15-"), "{names:?}");
 
@@ -397,13 +409,18 @@ mod tests {
     #[test]
     fn osierocone_partial_odsuwane_przy_starcie() {
         let dir = tempfile::tempdir().unwrap();
-        let orphan = dir.path().join("ticks-20260724-13-1784803499-0007.parquet.partial");
+        let orphan = dir
+            .path()
+            .join("ticks-20260724-13-1784803499-0007.parquet.partial");
         std::fs::write(&orphan, b"PAR1-bez-footera").unwrap();
 
         let sink = TickSink::new(dir.path().to_str().unwrap(), 100).unwrap();
         drop(sink);
 
-        assert!(!orphan.exists(), "osierocony .partial powinien zniknąć z drogi");
+        assert!(
+            !orphan.exists(),
+            "osierocony .partial powinien zniknąć z drogi"
+        );
         let orphans = files(dir.path(), ".orphan");
         assert_eq!(orphans.len(), 1, "mam {orphans:?}");
         // Dane zostają na dysku — sweep nie kasuje dowodu straty.
@@ -420,10 +437,7 @@ mod tests {
         sink.push(row(hour_ms(3, 0))).unwrap();
         sink.close().unwrap();
         let names = files(dir.path(), ".parquet");
-        let parts: Vec<&str> = names[0]
-            .trim_end_matches(".parquet")
-            .split('-')
-            .collect();
+        let parts: Vec<&str> = names[0].trim_end_matches(".parquet").split('-').collect();
         // ticks-YYYYMMDD-HH-<sesja>-<czesc>
         assert_eq!(parts.len(), 5, "{names:?}");
         assert_eq!(parts[4], "0001", "pierwsza część sesji ma numer 0001");
