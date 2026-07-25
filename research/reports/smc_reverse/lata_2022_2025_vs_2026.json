@@ -1,0 +1,67 @@
+{
+  "kontrola_auc_med": 0.4944071881902742,
+  "kontrola_lift_med": 1.2940176418385887,
+  "kontrola_lift_max": 1.383260237827457,
+  "kontrola_lift_wszystkie": [
+    1.383,
+    0.947,
+    1.22,
+    1.294,
+    1.329
+  ],
+  "regula_bije_kazda_kontrole": true,
+  "n_train": 51191,
+  "n_train_wejsc": 862,
+  "n_test": 12330,
+  "n_test_wejsc": 1577,
+  "czestosc_bazowa": 0.12789943227899433,
+  "auc_gb": 0.659667700644925,
+  "precyzja_top_n_gb": 0.23652504755865567,
+  "lift_gb": 1.849304905769324,
+  "auc_drzewo": 0.5577375849632384,
+  "precyzja_top_n_drzewo": 0.19911223842739378,
+  "lift_drzewo": 1.5567875078058118,
+  "regula_drzewa": "|--- mom_m5_12 <= -1.62\n|   |--- pos_d1c <= 0.56\n|   |   |--- mom_h1_atr <= -1.53\n|   |   |   |--- class: 0\n|   |   |--- mom_h1_atr >  -1.53\n|   |   |   |--- class: 0\n|   |--- pos_d1c >  0.56\n|   |   |--- class: 0\n|--- mom_m5_12 >  -1.62\n|   |--- atr_ratio <= 1.78\n|   |   |--- mom_m5_12 <= -0.87\n|   |   |   |--- class: 0\n|   |   |--- mom_m5_12 >  -0.87\n|   |   |   |--- class: 0\n|   |--- atr_ratio >  1.78\n|   |   |--- mom_m5_12 <= 0.70\n|   |   |   |--- class: 0\n|   |   |--- mom_m5_12 >  0.70\n|   |   |   |--- class: 0\n",
+  "waznosc_permutacyjna": {
+    "atr_ratio": 0.0594,
+    "mom_m5_12": 0.0445,
+    "d_h4c_hi_atr": 0.0196,
+    "pos_d1c": 0.0163,
+    "hour": 0.0071,
+    "pos_run4": 0.007,
+    "pos_h4c": 0.0059,
+    "d_h4c_lo_atr": 0.0051,
+    "mom_h1_atr": 0.0045,
+    "d_run_hi_atr": 0.003,
+    "dow": 0.0007,
+    "d_run_lo_atr": 0.0002,
+    "d1_dir": 0.0002,
+    "sweep_lo": 0.0,
+    "sweep_hi": -0.0003
+  },
+  "lata_train": [
+    2022,
+    2025
+  ],
+  "lata_test": [
+    2026
+  ],
+  "konfiguracje": [
+    "2022t1",
+    "2022t2",
+    "2022t3",
+    "2022t4",
+    "Test1_25",
+    "Test6_25",
+    "Best1",
+    "Best2",
+    "Best3",
+    "STH4tick_25",
+    "STM5tick_25",
+    "Test2_26",
+    "Test3_26",
+    "Test4_26",
+    "Test5_26",
+    "STH4_26"
+  ]
+}

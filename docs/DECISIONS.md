@@ -692,6 +692,49 @@ Narzędzie: `research/quantlab_research/smc_tick_control.py`
 **Nadal otwarte:** DSR z licznikiem prób (~15–20 wariantów reguły);
 re-eksport NAS100 (29k tików/mies. — nieużywalny); tiki 3. instrumentu.
 
+### ⛔ Odtworzenie reguły wejścia — NIEUDANE, sufit zmierzony (2026-07-25)
+
+Na prośbę użytkownika („spróbuj odtworzyć działanie tego cBota") zrobiona
+pełna próba z 2502 wejść bota w 16 konfiguracjach o RÓŻNYCH parametrach
+(`smc_reverse.py`, raport `research/reports/smc_reverse/`). Trzy prerejestrowane
+hipotezy, wszystkie rozstrzygnięte:
+
+- **PipFall jako POZIOM pod dołkiem 4H — odrzucone.** Rozrzut odległości ceny
+  wejścia od dołka `BarsLookUp` zamkniętych barów 4H to ~3 ATR i **nie
+  przesuwa się** z parametrem (−81 → −1,21 ATR; −85 → +0,85; +10 → +2,13).
+  Potwierdza sondę z 22.07, tym razem na 7 konfiguracjach i w jednostkach ATR
+  (poprzednia liczyła w cenie — przy złocie 1800→4300 to myli epoki).
+- **Świeże ekstremum jako wyzwalacz — odrzucone jako informatywne.** Wejścia
+  faktycznie siedzą przy biegnącym ekstremum formującego się bara 4H
+  (mediana 0,0–0,3 ATR), ale **częstość bazowa takiego momentu to ~50% barów
+  M5** — w środku bara 4H cena prawie zawsze jest przy którymś ze swoich
+  biegnących ekstremów. Filtr (MinSMC) przepuszcza 0,1–2% kandydatów, czyli
+  **cała selekcja siedzi w filtrze**.
+- **Filtr odtwarzany uczeniem nadzorowanym — kryterium niespełnione.**
+  Prerejestrowany próg AUC > 0,75 na nieoglądanym okresie; osiągnięte
+  **0,672** (podział czasowy w tych samych konfiguracjach; kontrola
+  permutacyjna 0,475) i **0,660** (train 2022+2025 → test 2026; kontrola
+  0,494). Reguła bije każde z 5 ziaren kontroli — struktura jest realna, ale
+  za słaba, żeby wskazać moment wejścia.
+
+Ważność cech mówi, co model naprawdę złapał: momentum M5 (0,097), odległości
+od ekstremów (0,02–0,03), reżim zmienności (0,016) — czyli **KIEDY bot jest
+aktywny**, nie **CO wybiera**; zakodowane cechy strukturalne SMC (sweep,
+premium/discount dnia) mają wagę ~0.
+
+Poprawka metodyczna wielokrotnego użytku: **przestrzeń negatywna musi być
+cenzurowana zajętością slotów** (bot z `MaxOpenPositions=2` nie MÓGŁ wejść,
+mając komplet pozycji — to nie jest jego decyzja „nie"). `entry_mining.py`
+v1 tego nie robiła i w dużej części uczyła się limitu pozycji.
+
+Uwaga do miar: `lift top-N` jest zawyżony przy skorelowanych wierszach (ten
+sam moment rynku występuje raz na konfigurację) — kontrola permutacyjna daje
+tam 1,29 zamiast 1,0. **Rozstrzyga AUC.**
+
+Dalsze dociąganie wymagałoby uczenia reprezentacji na oknach cenowych — czyli
+ścieżki, przed którą ostrzega werdykt „AI-trener". Wartość dla pieniędzy
+zostaje tam, gdzie była: forward-test demo ORYGINAŁU na P_D, nie klonowanie.
+
 ## 🟡 breakout_lab — własny przejrzysty bot dwukierunkowy — NAJMNIEJ ZŁY wynik (2026-07-21)
 
 Własny bot (`research/quantlab_research/breakout_lab/`): wybicie kanału
