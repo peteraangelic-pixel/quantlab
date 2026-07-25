@@ -2,16 +2,32 @@
 // premium/discount + geometria wyjsc wzorowana na Smart_Trade P_D
 // (ATR-skalowana). Kazda linia jawna — zero szyfrowania.
 //
-// SKAD TA REGULA (skrot; pelna historia: docs/DECISIONS.md, PR #46-#51):
-//  - zrekonstruowana z ~1000 wejsc zaszyfrowanego Smart_Trade_H4 (separacja
-//    cech wejsc vs momenty losowe) i zweryfikowana KANONICZNA kontrola tikowa:
-//    nadwyzka nad losowymi wejsciami z ta sama geometria wyjsc, NA TIKACH:
-//      US500  2024-2026: regula +25.7R vs losowe med +2.6 (bije 10/10 seedow)
-//      XAUUSD 2024-2026: regula +57.3R vs losowe med +10.9 (bije 10/10)
-//  - crash-hedge potwierdzony: shorty zlota w krachach 2026-03/06 = 100% wr,
-//    R/trx +0.143; regula podaza za rezimem (nie jest beta hossy);
-//  - mapa odpornosci: wariant prem>0.70/disc<0.30/ATR>med jako JEDYNY
-//    dodatni na kazdym z lat 2022-2026 na zlocie (min +4.1%).
+// ============================================================================
+// !! UWAGA — TA REGULA NIE MA POTWIERDZONEJ PRZEWAGI (stan 2026-07-25) !!
+//
+// Wczesniejszy naglowek tego pliku reklamowal wyniki, ktore ZOSTALY WYCOFANE:
+// "+25.7R US500 / +57.3R XAUUSD, bije 10/10 seedow" i "mapa odpornosci
+// 2022-2026" pochodzily sprzed naprawy look-aheadu (PR #53) i nie sa wiazace.
+//
+// Co pokazuja aktualne pomiary (docs/DECISIONS.md, PR #57 i #58):
+//  - DSR z licznikiem prob (rodzina 27 wariantow PREM x DISC x ATRM):
+//      okno 2024-2026 (to samo, na ktorym dobierano progi): DSR 0.98,
+//      HOLDOUT 2022-2023 (progow tam nie dobierano): 1/27 wariantow dodatnich,
+//      mediana rodziny -7.6R, DSR tego wariantu 0.039.
+//    Czyli nadwyzka nad losowymi byla wlasnoscia OKNA, nie reguly.
+//  - test na samym 2026 (uczenie I-IV, ocena V-VII): regula -4.2R przy
+//    26 transakcjach, gorzej niz mediana kontroli losowej.
+//  - osiem przejrzystych regul (metronom, wybicie, ekstremum, SMC, z filtrem
+//    zmiennosci i bez) sprawdzonych na 2026: ZADNA nie bije losowej na tescie.
+//
+// Wniosek: ten plik zostaje jako NARZEDZIE BADAWCZE (parytet implementacji
+// z silnikiem `smc_tick_control.py`) i jako RAMIE KONTROLNE forward-testu —
+// przejrzysta geometria z jawnym, nieuprzywilejowanym wejsciem. NIE jest
+// kandydatem do realnych pieniedzy. Do nadzoru konta uzyj
+// QuantlabRiskSupervisor.cs (ten sam katalog).
+// ============================================================================
+//
+// REGULA (opis techniczny, bez roszczenia o przewage):
 //
 // REGULA WEJSCIA (ocena na ZAMKNIECIU bara H1):
 //   pos4 = polozenie biezacej ceny w zakresie OSTATNIEGO ZAMKNIETEGO bara 4H
