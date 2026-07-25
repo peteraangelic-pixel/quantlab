@@ -312,6 +312,37 @@ artefaktem okna 2024+. **BTCUSD: komórka znika całkowicie** — trening na
 jedyne dodatnie okno to 13% ruchu always-long w hossie (beta). Dłuższy
 horyzont nie ujawnił przewagi — zdemaskował betę do końca.
 
+Dogrywka „amnezyjna" (pomysł usera 2026-07-19: zero treningu, pamięć
+tylko 60–120 min na M1, fazy tłumu impuls→wyhamowanie→wahanie→
+rozstrzygnięcie + fałszywe odbicie): **OBLANE, 0 kandydatów** na 6
+symbolach × 2,5 roku M1 (~5,9 mln barów, `amnesia.py`, raport
+`research/reports/amnesia/`). Online-Q bez pretreningu = generator
+obrotu (do −1,8 mln USD na BTC); maszyna faz ujemna; wariant
+„fałszywe odbicie" jako jedyny dodatni i kosztoodporny na NAS100
+(+755/+425, przeżywa 2× koszt), ale nie bije always-long (beta hossy).
+Wniosek: amnezja usuwa betę reżimu, lecz nie zostawia sygnału — okno
+1–2 h na M1 nie niesie informacji pokrywającej spread CFD; jeśli
+wracać, to tylko selektywny fakeout × maska metronomu zmienności.
+
+## ⛔ Intraday M1/M5/M15 po kosztach — ZAMKNIĘTE (Etap 2, 2026-07-19)
+
+Nowa baza barów z Open API (`backfill --period`): M1 2024+, M5/M15 od
+2013 (~12 mln barów, 6 symboli; XTIUSD nie istnieje intraday na demo).
+Trzy prerejestrowane testy (`research/reports/etap2_intraday/`):
+(1) **LGBM walk-forward** — IC dodatnie u 6/6 na M5 (do +0.018,
+najmocniejsza struktura w historii projektu), ale progi stabilności
+padają i WSZYSTKIE strategie decylowe netto ujemne; (2) **metronom
+jako kierunek** (kontynuacja/fade pierwszych 15 min okna) — ujemny;
+dodatni fade BTC z M1 2024–26 OBLAŁ prerejestrowaną konfirmację na
+nieoglądanej osi M5 2018–2023 (−32k/−2.7k) — artefakt reżimu, lekcja:
+dodatni wynik na ramieniu KONTROLNYM wymaga konfirmacji na świeżej osi;
+(3) **fakeout × maska metronomu** — maska tnie straty ~2×, BTC M5
++3.2k/+2.2k w obu połowach, ale AL +10.6k/+10.8k. **Sygnał intraday
+istnieje i jest rząd wielkości poniżej spreadu CFD — timing/selekcja
+redukują szkody, nie tworzą przewagi. Nie wracać do kierunkowych
+strategii intraday na CFD bez zmiany struktury kosztów (inny broker/
+klasa konta/instrument) albo nowego źródła sygnału.**
+
 ## ⛔ Makro jako sygnał PROGNOSTYCZNY — OBALONE (`crossmarket.py`)
 
 Złoto vs FRED (2004–2026, ~5600 dni): korelacje **WSPÓŁBIEŻNE** silne i
