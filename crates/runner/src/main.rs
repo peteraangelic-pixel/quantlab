@@ -3,8 +3,8 @@
 //! harnessem testowym w crates/trader).
 //!
 //! Kontrakt bezpieczeństwa (dziedziczony z crates/trader):
-//! - ALLOWLISTA: host demo.ctraderapi.com + konto demo (is_live != true)
-//!   + login z safety::ALLOWED_LOGINS; ctidTraderAccountId zawsze przez
+//! - ALLOWLISTA: host demo.ctraderapi.com, konto demo (is_live != true)
+//!   oraz login z safety::ALLOWED_LOGINS; ctidTraderAccountId zawsze przez
 //!   discovery listą kont tokenu (ctid ≠ login FIX),
 //! - AUDYT JSONL: intencja PRZED wysłaniem, każdy exec, wynik; stany
 //!   niepewne (timeout po wysłaniu) blokują otwarcia do `reconcile`,
@@ -482,7 +482,10 @@ impl LiveState {
             return Ok(());
         }
         if current == 0.0 && target != 0.0 {
-            let sym = self.symbol.clone();
+            // Sufit wolumenu MUSI być liczony dla symbolu tego agenta, nie
+            // dla symbolu runnera: rozpiętość limitów jest ogromna (BTCUSD
+            // 0.5 vs XRPUSD 30 000), a agent może mieć własny symbol.
+            let sym = self.agents[idx].symbol.clone();
             if let Err(e) = self.open_gate(&sym, target.abs()) {
                 // Bramka odmawia — to nie błąd sesji; logujemy i jedziemy.
                 info!("odmowa otwarcia ({}): {e:#}", self.agents[idx].name);
@@ -1195,7 +1198,7 @@ async fn run_llm(cfg: Cfg, args: &[String]) -> Result<()> {
         symbol_id: 0,
         symbol: cfg.runner.symbol.clone(),
         audit,
-        agents: slots.drain(..).collect(),
+        agents: std::mem::take(&mut slots),
         pending: None,
         halt_opens: false,
         halt_reason: String::new(),
@@ -1705,7 +1708,7 @@ async fn scan(cfg: Cfg, args: &[String]) -> Result<()> {
         let (mv, sv) = minvol.get(id).copied().unwrap_or((0, 0));
         rows.push((name.clone(), *id, *ticks, (bid + ask) / 2.0, med, mv, sv));
     }
-    rows.sort_by(|a, b| b.2.cmp(&a.2));
+    rows.sort_by_key(|r| std::cmp::Reverse(r.2)); // najaktywniejsze symbole na górze
     println!(
         "{:<12} {:>7} {:>6} {:>14} {:>10} {:>10} {:>10}",
         "symbol", "id", "ticki", "mid", "spread_bp", "min_vol", "step_vol"
@@ -1797,6 +1800,62 @@ report_interval_min = 5
         assert_eq!(cfg.runner.qty, 0.5);
         assert_eq!(cfg.runner.report_interval_min, 5);
         assert_eq!(cfg.runner.enter_bp, 5.0, "reszta z domyślnych");
+    }
+
+    /// Minimalny stan do testów bramki — bez sesji i sieci.
+    fn state_do_bramki(runner_symbol: &str, agent_symbol: &str) -> LiveState {
+        let audit_path = std::env::temp_dir().join(format!(
+            "ql_test_audit_{}.jsonl",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        LiveState {
+            account_id: 1,
+            symbol_id: 1,
+            symbol: runner_symbol.to_string(),
+            audit: Audit::open(audit_path.to_str().unwrap()).unwrap(),
+            agents: vec![AgentSlot::new(
+                "test",
+                Mode::Live,
+                Box::new(TrendFollower::new(agent_symbol, TrendParams::default())),
+                agent_symbol,
+            )],
+            pending: None,
+            halt_opens: false,
+            halt_reason: String::new(),
+            daily_intents: 0,
+            daily_day: safety::today_utc(),
+            open_positions: 0,
+            unit_guard_done: true,
+            last_bid: 100.0,
+            last_ask: 100.1,
+            quotes: Default::default(),
+            ticks: 0,
+            max_open_positions: 50,
+            max_daily_orders: 500,
+            order_timeout_ms: 20_000,
+            session_start_ms: now_ms(),
+        }
+    }
+
+    #[test]
+    fn sufit_wolumenu_liczony_dla_symbolu_agenta_nie_runnera() {
+        // Agent handluje BTCUSD (sufit 0.5) w sesji runnera na XRPUSD
+        // (sufit 30 000). Bramka wołana z symbolem runnera przepuściłaby
+        // 5 BTC — dziesięciokrotność twardego limitu.
+        let mut st = state_do_bramki("XRPUSD", "BTCUSD");
+        let sym = st.agents[0].symbol.clone();
+        assert!(
+            st.open_gate(&sym, 5.0).is_err(),
+            "5 BTC musi odbić się od sufitu 0.5"
+        );
+        assert!(st.open_gate(&sym, 0.4).is_ok(), "0.4 BTC mieści się w sufycie");
+        // Kontrola negatywna: to samo qty pod symbolem runnera przechodzi —
+        // czyli test faktycznie mierzy, KTÓRY symbol trafia do bramki.
+        let runner_sym = st.symbol.clone();
+        assert!(st.open_gate(&runner_sym, 5.0).is_ok());
     }
 
     #[test]

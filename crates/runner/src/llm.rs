@@ -58,7 +58,7 @@ pub fn parse_decisions(text: &str) -> Result<Vec<Decision>> {
     }
     let start = t.find('{').context("brak obiektu JSON w odpowiedzi")?;
     // Od pierwszej '{' szukamy zbalansowanego nawiasu.
-    let bytes = t[start..].as_bytes();
+    let bytes = &t.as_bytes()[start..];
     let mut depth = 0usize;
     let mut end = None;
     for (i, b) in bytes.iter().enumerate() {
@@ -349,8 +349,7 @@ mod tests {
         // Ponad MAX_ACTIONS_PER_ROUND jest przycinane.
         let many = format!(
             r#"{{"actions":[{}]}}"#,
-            std::iter::repeat(r#"{"action":"open_long","symbol":"BTCUSD"}"#)
-                .take(9)
+            std::iter::repeat_n(r#"{"action":"open_long","symbol":"BTCUSD"}"#, 9)
                 .collect::<Vec<_>>()
                 .join(",")
         );

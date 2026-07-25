@@ -57,26 +57,21 @@ class Issue:
     message: str
 
 
-def load_ticks(
-    data_dir: str | Path = "../data/ticks", include_partial: bool = False
-) -> pl.DataFrame:
-    """Wczytuje pliki parquet z tickami i sortuje po recv_ts_ms.
+# Wczytywanie mieszka w ticks.py (jedno źródło); re-eksport, bo `sanity`
+# jest dla wielu skryptów naturalnym punktem wejścia.
+from quantlab_research.ticks import load_ticks  # noqa: E402  (po stałych)
 
-    include_partial=True dokłada otwarty plik .partial bieżącej godziny (bez
-    footera — czytelny tylko jeśli recorder go dopisał; przy błędzie pomijamy).
-    """
-    data_dir = Path(data_dir)
-    files = sorted(data_dir.glob("ticks-*.parquet"))
-    frames = [pl.read_parquet(f) for f in files]
-    if include_partial:
-        for p in sorted(data_dir.glob("ticks-*.parquet.partial")):
-            try:
-                frames.append(pl.read_parquet(p))
-            except Exception:  # noqa: BLE001 — plik bez footera bywa nieczytelny
-                pass
-    if not frames:
-        raise FileNotFoundError(f"brak plików ticks-*.parquet w {data_dir}")
-    return pl.concat(frames, how="vertical").sort("recv_ts_ms")
+__all__ = [
+    "Issue",
+    "clock_drift_ms_per_hour",
+    "clock_report",
+    "coverage_report",
+    "find_issues",
+    "format_report",
+    "load_ticks",
+    "main",
+    "orphan_issues",
+]
 
 
 def coverage_report(df: pl.DataFrame) -> pl.DataFrame:
@@ -147,6 +142,28 @@ def clock_drift_ms_per_hour(clock: pl.DataFrame) -> float | None:
         return None
     slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / denom
     return slope
+
+
+def orphan_issues(data_dir: str | Path) -> list[Issue]:
+    """Pliki `.partial.orphan` = sesje recordera ubite bez sygnału.
+
+    Recorder odsuwa je na bok przy starcie (sink.rs); są bez footera Parquet,
+    więc nieczytelne — każdy taki plik to utracone ticki. Zgłaszamy je, bo
+    inaczej strata jest niewidoczna: brakujących ticków nie widać w pokryciu,
+    gdy kolejna sesja domknęła tę samą godzinę."""
+    orphans = sorted(Path(data_dir).glob("ticks-*.parquet.partial.orphan"))
+    if not orphans:
+        return []
+    total_kb = sum(p.stat().st_size for p in orphans) / 1024
+    return [
+        Issue(
+            "warn",
+            "recorder",
+            f"{len(orphans)} osieroconych plików .partial ({total_kb:.0f} kB) — "
+            "sesje ubite bez sygnału, te ticki przepadły; zatrzymuj recordera "
+            "przez Stop-ScheduledTask (ops/README.md §2)",
+        )
+    ]
 
 
 def find_issues(coverage: pl.DataFrame, clock: pl.DataFrame) -> list[Issue]:
@@ -292,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
     df = load_ticks(data_dir)
     coverage = coverage_report(df)
     clock = clock_report(df)
-    issues = find_issues(coverage, clock)
+    issues = find_issues(coverage, clock) + orphan_issues(data_dir)
     print(format_report(coverage, clock, issues))
     # Kod wyjścia: 2 gdy błąd, 1 gdy tylko ostrzeżenia, 0 gdy czysto.
     if any(i.severity == "error" for i in issues):

@@ -40,6 +40,11 @@ impl FrameSender {
 }
 
 /// Zdarzenia przychodzące istotne dla warstwy wyżej.
+///
+/// Warianty różnią się rozmiarem (spot jest mały, ExecutionEvent duży), ale
+/// pudełkowanie ich tutaj oznaczałoby alokację na KAŻDY tick — a spotów lecą
+/// dziesiątki tysięcy na godzinę. Rozmiar enuma płacimy raz, na stosie.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
 pub enum Event {
     Spot(ProtoOaSpotEvent),

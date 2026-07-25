@@ -474,6 +474,11 @@ fn print_positions(positions: &[Position], sym: &SymbolMap) {
 
 /// Wysyła market i czeka na terminalny ExecutionReport. KAŻDY krok audytowany.
 /// Błąd/timeout PO wysłaniu = wpis "uncertain" i twarda odmowa ponawiania.
+///
+/// Osiem argumentów to świadomy wybór: sklejenie ich w strukturę „parametry
+/// zlecenia" schowałoby przed czytelnikiem, że każdy z nich trafia do audytu
+/// PRZED wysłaniem — a to jest kontrakt bezpieczeństwa tej funkcji.
+#[allow(clippy::too_many_arguments)]
 async fn send_market(
     tx: &FixSender,
     rx: &mut FixReceiver,
