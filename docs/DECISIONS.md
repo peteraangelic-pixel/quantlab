@@ -726,6 +726,46 @@ narzędziem badawczym (parytet implementacji), nie kandydatem do pieniędzy;
 forward-demo tej reguły nie ma sensu przed znalezieniem konfiguracji, która
 przechodzi holdout — a żadna z 27 nie przechodzi.
 
+### ⛔ Próba POBICIA bota na 2026 — bot wyciska 92% sufitu (2026-07-25)
+
+Decyzja użytkownika: skoro reguły wejścia nie udało się odgadnąć, ocenianie
+kandydatów po 2022–2025 jest ocenianiem w cudzym reżimie — liczy się 2026.
+Zrobione (`y2026_lab.py`, raport `research/reports/y2026/`), z podziałem
+w czasie wewnątrz roku: uczenie I–IV, ocena V–VII, progi wyłącznie z I–IV.
+Podejście zmienione: nie imitujemy wejść bota (obalone), tylko uczymy modelu
+**wprost tego, co przy JEGO geometrii wyjść daje dodatnie R** — konkurencja,
+nie imitacja. Geometria dosłownie P_D, więc R są w tej samej jednostce.
+
+Wynik na V–VII 2026 (siatka M5, 2 sloty):
+
+| | n | suma R | wr | R/trx |
+|---|---|---|---|---|
+| **sufit ex post** (zna przyszłość, optymalny harmonogram) | 119 | **+25,6** | 100% | +0,215 |
+| **bot P_D** | 124 | **+23,7** | 100% | +0,191 |
+| nasz model | 15 | −3,6 | 60% | −0,242 |
+| kontrola losowa (10 ziaren) | ~15 | mediana −2,6 | | |
+| zawsze long | 36 | −4,5 | 72% | −0,126 |
+
+**Odkrycie główne: bot wyciska 92,3% sufitu.** Przy tej geometrii wyjść w tym
+oknie nie ma miejsca na pobicie — górna granica leży 8% nad nim i wymaga
+znajomości przyszłości. Przewaga musiałaby przyjść ze **zmiany geometrii albo
+innego instrumentu**, nie z lepszego wybierania momentów. (Zastrzeżenie: bot
+wchodzi intrabar i zamyka szybciej — mediana trzymania 10,1 h vs nasze 23,1 h,
+prawdopodobnie `DailyProfitTarget` — więc recyklinguje sloty sprawniej; przy
+siatce M15 sufit +20,5R był PONIŻEJ jego wyniku.)
+
+**Uczenie na 2026 nie przenosi się nawet na 2026.** Ten sam model: trening
+I–IV +17,6R przy wr 98,3%, test V–VII −3,6R przy wr 60% — gorzej niż losowo.
+Przegląd 12 wariantów (2 modele × 6 progów): **wszystkie ujemne na teście**,
+a im ostrzejszy próg (lepszy trening), tym gorszy test. Ta sama sygnatura co
+„AI-trener" i „system nagród"; **zawężenie do jednego roku jej nie usuwa** —
+to nie był problem doboru epoki.
+
+**Wysokie win rate niczego nie dowodzi:** sufit i bot mają 100%, kontrola
+losowa 72–78%, nasz model w treningu 98%. Ta geometria (szeroki stop, ciasny
+trailing po BE) produkuje wysokie wr dla dowolnego wejścia — różnicuje
+dopiero suma R.
+
 ### ⛔ Odtworzenie reguły wejścia — NIEUDANE, sufit zmierzony (2026-07-25)
 
 Na prośbę użytkownika („spróbuj odtworzyć działanie tego cBota") zrobiona
