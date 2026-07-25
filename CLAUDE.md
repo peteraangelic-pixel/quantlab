@@ -33,6 +33,12 @@ $env:PYTHONIOENCODING = "utf-8"
 - PowerShell 5.1 psuje UTF-8: NIE edytuj plików repo przez
   `Get-Content|Set-Content` (mojibake + BOM); używaj bash/`git show`/Write.
   Python: ustaw `PYTHONUTF8=1`, inaczej `print("→")` wywala się na cp1250.
+- W sesji agenta `%TEMP%` bywa poza sandboxem i 18 testów pada na
+  `PermissionError: [WinError 5] ... pytest-of-Vizua`. To nie jest błąd repo —
+  ustaw `PYTEST_DEBUG_TEMPROOT` na katalog scratchpada sesji.
+- CI wymusza `cargo fmt --all --check` i `cargo clippy -D warnings`; przed
+  pushem uruchom oba lokalnie (formatowanie osobnym commitem, nie w commicie
+  merytorycznym).
 
 ## Trading na demo (crates/trader — FIX TRADE) i Open API
 
@@ -67,7 +73,10 @@ $env:PYTHONIOENCODING = "utf-8"
 - Recordera posiada wyłącznie zadanie Harmonogramu **QuantlabRecorder**
   (samoleczące, wyzwalacz co 5 min). Ma działać dokładnie 1 proces, bez okna.
 - **Nigdy `Stop-Process -Force`** na recorderze — zostawia `.partial` bez
-  stopki i godzina danych przepada. Zatrzymanie: `Stop-ScheduledTask`.
+  stopki. Od 2026-07-25 recorder zamyka plik co 5 min (`ticks-…-<sesja>-<część>`),
+  więc twardy kill kosztuje minuty, nie godzinę; osierocone `.partial` ląduje
+  jako `.partial.orphan` i `sanity` je zgłasza. Zatrzymanie dalej:
+  `Stop-ScheduledTask`.
 - Przebudowa recordera: Windows blokuje działający `.exe` — buduj w worktree,
   podmieniaj i restartuj **tuż po rotacji pełnej godziny UTC** (minimalizuje
   stratę ticków), potem `Start-ScheduledTask QuantlabRecorder`.
