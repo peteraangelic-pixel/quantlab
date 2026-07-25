@@ -689,8 +689,42 @@ Narzędzie: `research/quantlab_research/smc_tick_control.py`
   użytkownika w cTrader + porównanie z silnikiem (test parzystości
   implementacji — lekcja Areny o rozjazdach implementacyjnych).
 
-**Nadal otwarte:** DSR z licznikiem prób (~15–20 wariantów reguły);
-re-eksport NAS100 (29k tików/mies. — nieużywalny); tiki 3. instrumentu.
+**Nadal otwarte:** re-eksport NAS100 (29k tików/mies. — nieużywalny);
+tiki 3. instrumentu. *(DSR z licznikiem prób — POLICZONY, patrz niżej.)*
+
+### ⛔ Reguła SMC premium/discount — BRAK certyfikowanej przewagi (2026-07-25)
+
+DSR z licznikiem prób (`smc_dsr.py`, raport `research/reports/smc_dsr/`),
+rodzina 27 wariantów: PREM {0,65; 0,70; 0,75} × DISC {0,25; 0,30; 0,35} ×
+ATRM {0,8; 1,0; 1,2}, każdy liczony na tikach, Sharpe per transakcja z serii R.
+Kryterium ex ante: DSR ≥ 0,95.
+
+| okno | warianty dodatnie | kanoniczny 0,70/0,30/1,0 | DSR najlepszego |
+|---|---|---|---|
+| 2024-01…2026-07 (**okno doboru progów**) | 27/27 | +33,5R, wr 89,4% | **0,983** |
+| 2022-01…2023-12 (**holdout**) | 1/27 | −5,8R, wr 83,3% | **0,140** |
+
+Na oknie, na którym progi dobierano, wszystko wygląda na certyfikację. Na osi
+2022–2023, której do wyboru progów NIE użyto, rodzina się rozsypuje: mediana
+−7,6R, 26 z 27 wariantów ujemnych, DSR kanonicznego 0,039.
+
+**Mechanizm, dlaczego DSR tu nie ochronił:** korekta na 27 prób jest mała
+(wariancja Sharpe'ów rodziny 0,0015 → próg SR* zaledwie 0,079), bo rodzina
+jest jednorodna — wszystkie warianty dzielą ten sam mechanizm i ten sam reżim.
+Statystyka ekstremów mierzy RÓŻNORODNOŚĆ wariantów, a nie fakt, że całe okno
+zostało wcześniej obejrzane. **DSR liczony na oknie doboru parametrów nie
+chroni przed niczym — musi iść na oś nieoglądaną.**
+
+**Korekta wcześniejszego zapisu:** „reguła przeżyła uczciwy test wg reguły
+decyzji" (2026-07-23, po naprawie look-aheadu) było prawdą tylko o oknie
+2024–2026. Nadwyżka nad 10 losowymi seedami z `smc_tick_control` jest
+własnością tego okna (hossa złota z regularnymi korektami — kupowanie
+dyskonta działa tam z definicji), nie własnością reguły.
+
+**Konsekwencja:** `breakout_lab/QuantlabSmcPremiumDiscount.cs` zostaje
+narzędziem badawczym (parytet implementacji), nie kandydatem do pieniędzy;
+forward-demo tej reguły nie ma sensu przed znalezieniem konfiguracji, która
+przechodzi holdout — a żadna z 27 nie przechodzi.
 
 ### ⛔ Odtworzenie reguły wejścia — NIEUDANE, sufit zmierzony (2026-07-25)
 
