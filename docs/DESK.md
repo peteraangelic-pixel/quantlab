@@ -24,6 +24,38 @@ Zasada z posta jest zachowana 1:1: *prices → signal → backtest → position
 size → order → log → report → repeat* — tylko bez Groka w pętli decyzyjnej
 (zgodnie z `docs/DECISIONS.md`: AI pyta, kod egzekwuje).
 
+### 1a. Pełna unia narzędzi ze WSZYSTKICH postów (3 posty → 20 narzędzi)
+
+Postów w rozmowie było trzy: @Lipdryy (28.12), @DeFiTracer (27.12) i
+@PunkChainer (27.12, es). Po deduplikacji: **20 unikalnych narzędzi**.
+
+| Narzędzie | W postach | Status w quantlab |
+|---|---|---|
+| Freqtrade | L+D+P | ✅ PaperBroker (live-exec = Etap 5) |
+| Jesse | L+D+P | ✅ własny backtester tickowy + desk |
+| CCXT | L+D | ✅ `live.py` / `CCXTMarketData` (read-only) |
+| TradingAgents | D+P | 🔜 warstwa kontekstu LLM (Etap 4) |
+| ai-hedge-fund (virattt) | D+P | 🔜 jw. (analizy, nie decyzje) |
+| Qlib (Microsoft) | D+P | 🔜 ML pipeline (Etap 3, LightGBM baseline) |
+| Hummingbot | D+P | 🔜 market making (Etap 5/6) |
+| NautilusTrader | D+P | 🔜 silnik event-driven (Rust core — pasuje do quantlab) |
+| FastMCP | L | ✅ `mcp_server.py` (11 narzędzi) |
+| TimescaleDB | L | ✅ `store.py` (opcjonalny) |
+| TA-Lib | L | ✅ wskaźniki własne + testy różnicowe |
+| skfolio | L | ✅ lite: `portfolio.py` |
+| Prefect | L | ✅ rola pełniona przez GitHub Actions |
+| KLineChart | L | ✅ `dashboard.py` (canvas) |
+| QuantStats | L | ✅ `report.py` (+ opcjonalny quantstats) |
+| Codex (OpenAI) | D | 🔜 agent CLI — może używać serwera MCP |
+| VectorBT | D | 🔜 szybkie skany parametrów (Etap 3) |
+| FinGPT | P | 🔜 sentyment jako feature (Etap 4) |
+| FinRL | P | 🔜 eksperymenty RL (dopiero po walk-forward) |
+| FinRobot | P | 🔜 jw. TradingAgents |
+
+Legenda: L = Lipdryy, D = DeFiTracer, P = PunkChainer. Narzędzia LLM-owe
+(TradingAgents, ai-hedge-fund, FinGPT, FinRL, FinRobot, Codex) są świadomie
+poza pętlą decyzyjną — patrz `docs/DECISIONS.md`.
+
 ## 2. Jak uruchomić
 
 ```bash
@@ -99,6 +131,18 @@ liczy sygnały + risk na ostatnich 1500 świecach, generuje raport HTML, a
 **Playwright (chromium w Actions = „wbudowana przeglądarka") robi screenshot
 pulpitu na żywo**. Artefakty `desk-live-<nr>` tworzą historię obserwatorium;
 tabela metryk w podsumowaniu joba.
+
+### Pomysł B2 — Darmowy hosting: GitHub Pages + statyczny replay
+
+`.github/workflows/dashboard-pages.yml` (co godzinę + ręcznie):
+`desk/export_static.py` wbija CAŁĄ sesję desku (świece, decyzje, fill-e,
+equity, risk) do jednego self-contained `index.html`, a JS w nim odtwarza
+sesję bar po barze z kontrolkami **play / pauza / prędkość 1–10×** —
+„jak na żywo", bez serwera. Źródło danych: CCXT (realny BTC/USDT), fallback
+syntetyki. Strona: **https://peteraangelic-pixel.github.io/quantlab/**.
+
+Wersja serwerowa (WebSocket, prawdziwe „na żywo") działa lokalnie:
+`quantlab-desk run --port 8000`.
 
 Uwaga uczciwa: w piaskownicy deweloperskiej API giełd są zablokowane (sieć
 tylko do GitHub/npm/pypi) — ścieżka CCXT przetestowana jest logicznie i z

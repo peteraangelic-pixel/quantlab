@@ -1,0 +1,47 @@
+name: dashboard-pages
+
+# Publikuje statyczny REPLAY dashboardu na GitHub Pages (darmowy hosting).
+# - ręcznie lub co godzinę,
+# - CCXT (publiczne OHLCV, bez kluczy) podaje REALNE dane BTC/USDT 1m;
+#   gdy sieć padnie, eksport spada na dane syntetyczne (site zawsze powstanie),
+# - wynik = jeden self-contained index.html (cała sesja w środku, replay w JS).
+#
+# Po pierwszym uruchomieniu stronę przełączamy na deployment z Actions
+# (actions/deploy-pages), więc cron odświeża ją automatycznie.
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalacja pakietu
+        run: pip install -e "./research[desk]"
+      - name: Eksport replayu (CCXT → realne dane; fallback syntetyki)
+        run: python -m quantlab_research.desk.export_static --out site/index.html --source ccxt --symbol BTC/USDT --limit 600 --strategy vote
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
+      - id: deployment
+        uses: actions/deploy-pages@v4

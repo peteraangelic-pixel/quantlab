@@ -103,6 +103,7 @@ footer{color:var(--dim);font-size:11px;padding:8px 16px}
 <footer>Papierowy desk · dane syntetyczne/replay · nie jest to porada inwestycyjna</footer>
 
 <script>
+window.__DESK_DATA__=null;
 const $=id=>document.getElementById(id);
 const state={bars:[],eq:[],dec:[],fills:[],metrics:{},risk:{},config:{}};
 let ws=null,connected=false;
@@ -184,12 +185,15 @@ function drawEquity(){
   ctx.lineTo(X(eq.length-1),h);ctx.lineTo(X(0),h);ctx.closePath();ctx.fillStyle=g;ctx.fill();
 }
 function drawWallet(){
-  const m=state.metrics;const pos=state.dec.length?state.dec[state.dec.length-1].position:0;
-  const eq=m.final_equity??0;
+  const m=state.metrics;const last=state.dec.length?state.dec[state.dec.length-1]:null;
+  const pos=last?last.position:0;
+  const eq=last?last.equity:(m.final_equity??0);
+  const base=(state.config.starting_cash??m.starting_cash??eq);
+  const pnl=eq-base;
   $('wallet').innerHTML=[
-    ['Equity',fmt(eq)],['PnL',`<span class="${cls(m.total_pnl)}">${fmt(m.total_pnl)}</span>`],
+    ['Equity',fmt(eq)],['PnL',`<span class="${cls(pnl)}">${fmt(pnl)}</span>`],
     ['Pozycja',`<span class="${cls(pos)}">${fmt(pos,3)}</span>`],
-    ['Fills',fmt(m.n_fills,0)],['RSI',fmt(state.dec.length?state.dec[state.dec.length-1].indicators.rsi:null,1)],
+    ['Fills',fmt(state.fills.length,0)],['RSI',fmt(state.dec.length?state.dec[state.dec.length-1].indicators.rsi:null,1)],
     ['Cena',fmt(state.last_price||0,4)]
   ].map(([k,v])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
 }
@@ -230,7 +234,51 @@ function drawTables(){
 $('kill').onclick=()=>fetch('/api/kill',{method:'POST'});
 $('resume').onclick=()=>fetch('/api/resume',{method:'POST'});
 window.addEventListener('resize',()=>{drawChart();drawEquity();});
-connect();
+
+const DATA=window.__DESK_DATA__;
+function initReplay(){
+  // Tryb statyczny (GitHub Pages): cała sesja zaszyta w HTML, JS odtwarza
+  // ją bar po barze — „jak na żywo", bez serwera i bez WebSocketów.
+  $('dot').className='dot on';
+  $('sym').textContent=DATA.config.symbol+' · '+DATA.config.timeframe+' · REPLAY';
+  $('strat').textContent='strategia: '+DATA.config.strategy;
+  $('kill').style.display='none';$('resume').style.display='none';
+  const hdr=document.querySelector('header');
+  const btn=document.createElement('button');btn.id='play';btn.textContent='▶ play';
+  const speed=document.createElement('select');speed.id='speed';speed.className='tag';
+  [1,2,5,10].forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x+'x';speed.appendChild(o);});
+  const prog=document.createElement('input');prog.type='range';prog.id='prog';
+  prog.min=0;prog.max=DATA.bars.length-1;prog.value=0;prog.style.width='170px';
+  const lbl=document.createElement('span');lbl.className='tag mono';lbl.id='pos';
+  lbl.textContent='0/'+DATA.bars.length;
+  hdr.appendChild(btn);hdr.appendChild(speed);hdr.appendChild(prog);hdr.appendChild(lbl);
+  let i=0,timer=null;
+  function push(i){
+    const barTs=DATA.bars[i].ts_ms;
+    update({type:'snapshot',data:{
+      config:DATA.config,
+      bars:DATA.bars.slice(0,i+1),
+      equity_curve:DATA.equity_curve.slice(0,i+1),
+      decisions:DATA.decisions.slice(0,i+1),
+      fills:DATA.fills.filter(f=>f.ts_ms<=barTs),
+      risk:(DATA.decisions[i]&&DATA.decisions[i].risk)||DATA.risk,
+      metrics:DATA.metrics,
+      last_price:DATA.bars[i].close
+    }});
+  }
+  function frame(){
+    i++;
+    if(i>=DATA.bars.length){pause();return;}
+    prog.value=i;lbl.textContent=i+'/'+DATA.bars.length;push(i);
+  }
+  function play(){if(timer)return;timer=setInterval(frame,150/parseInt(speed.value,10));btn.textContent='⏸ pauza';}
+  function pause(){clearInterval(timer);timer=null;btn.textContent='▶ play';}
+  btn.onclick=()=>timer?pause():play();
+  prog.oninput=()=>{i=parseInt(prog.value,10);lbl.textContent=i+'/'+DATA.bars.length;push(i);};
+  speed.onchange=()=>{if(timer){pause();play();}};
+  push(0);play();
+}
+if(DATA){initReplay();}else{connect();}
 </script></body></html>"""
 
 
