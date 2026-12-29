@@ -1,0 +1,126 @@
+# Desk — papierowy system tradingowy „z posta" (wariant quantlab)
+
+Post @Lipdryy z 28.12.2026 wymienia 10 darmowych repo i obiecuje „AI trading
+system that works 24/7". Ten dokument mówi: **co z tego zbudowaliśmy**, jak to
+uruchomić, oraz **3 pomysły** na maksymalne wykorzystanie tych narzędzi
+(w tym równoległe, na darmowych runnerach GitHub Actions).
+
+## 1. Mapa: 10 narzędzi z posta → desk quantlab
+
+| # | Narzędzie z posta | Rola | Odpowiednik w quantlab | Status |
+|---|---|---|---|---|
+| 1 | FastMCP | „ręce" AI | `desk/mcp_server.py` (FastMCP: status/metryki/limity/kill) | ✅ |
+| 2 | CCXT | giełdy | `desk/broker.py::CCXTMarketData` + `desk/live.py` (tylko odczyt, bez kluczy) | ✅ |
+| 3 | TimescaleDB | pamięć | `desk/store.py` (JSONL/Parquet teraz, `TimescaleStore` opcjonalnie) | ✅/opcja |
+| 4 | TA-Lib | wskaźniki | `desk/indicators.py` (własne numpy: RSI/MACD/EMA/BB/Donchian/ATR) + testy różnicowe z ta-lib | ✅ |
+| 5 | Jesse | backtesting | `desk/desk.py` (świeca→wskaźnik→sygnał→risk→broker→log) + `research/backtest.py` na tickach | ✅ |
+| 6 | skfolio | portfel | `desk/portfolio.py` (wagi inv_vol/equal/min_var, korelacje, turnover) | ✅/lite |
+| 7 | Freqtrade | wykonanie | `desk/broker.py::PaperBroker` (paper; live-exec = ROADMAP Etap 5, świadomie nie teraz) | ✅/paper |
+| 8 | Prefect | harmonogram | **GitHub Actions cron** (`.github/workflows/desk-live.yml`) + matrix równoległych jobów | ✅ |
+| 9 | KLineChart | wykresy | `desk/dashboard.py` (canvas OHLC + EMA + markery transakcji, WebSocket) | ✅ |
+| 10 | QuantStats | raporty | `desk/report.py` (self-contained HTML; `try_quantstats` gdy pakiet obecny) | ✅ |
+
+Zasada z posta jest zachowana 1:1: *prices → signal → backtest → position
+size → order → log → report → repeat* — tylko bez Groka w pętli decyzyjnej
+(zgodnie z `docs/DECISIONS.md`: AI pyta, kod egzekwuje).
+
+## 2. Jak uruchomić
+
+```bash
+python -m venv .venv && .venv/bin/pip install -e "./research[desk]"
+
+# doctor: co jest zainstalowane
+quantlab-desk doctor
+
+# backtest: syntetyczne dane (deterministyczne), raport + JSON
+quantlab-desk backtest --strategy vote --n 1500 --report report.html
+
+# backtest na prawdziwych danych publicznych (CCXT, bez kluczy):
+quantlab-desk backtest --source ccxt --exchange binance --symbol BTC/USDT \
+  --timeframe 1m --n 1500 --strategy vote
+
+# dashboard NA ŻYWO (http://localhost:8000):
+quantlab-desk run --port 8000 --strategy vote
+
+# serwer MCP dla agenta AI (Claude/Grok/Codex):
+quantlab-desk mcp
+```
+
+Bezpieczniki: `--max-position-pct 0.5 --max-daily-loss 0.05 --max-drawdown 0.15
+--max-orders-per-hour 120` (domyślne, patrz `desk/risk.py`).
+
+## 3. Co się dzieje w desku (jedna świeca)
+
+```
+zamknięta świeca (Bar)
+  → compute_indicators (RSI/MACD/EMA/BB/Donchian/ATR — numpy, O(n))
+  → SignalContext → strategia → Signal(target_weight)   # waga kapitału, nie sztuki
+  → RiskManager.check                                    # clamp + kill switch
+      → PaperBroker.market_order (fill niekorzystny + prowizja)
+  → decyzja: JSONL + event do WebSocketów dashboardu
+  → equity → metryki (Sharpe/Sortino/Calmar/DD/expectancy)
+```
+
+Detale implementacyjne, które ustrzegły nas przed klasycznymi błędami:
+
+- **SIZER po stronie risk, nie strategii** — strategia mówi „50% kapitału
+  long", risk zamienia na jednostki i klampuje do limitów (jak w artykule:
+  „size so one bad hour can't kill the account").
+- **Donchian bez off-by-one** — kanał liczony z `n` POPRZEDNICH świec
+  (`close` nigdy nie przebije `max(high)` własnej świecy).
+- **Warmup = NaN** — wskaźniki zanim dojdzie rozgrzewka to NaN, strategie
+  wtedy nie handlują (test `test_desk_warmup_no_instant_trade`).
+- **Run == live** — `run()` liczy wskaźniki raz na całej serii (O(n)),
+  a wynik jest BIT-W-BIT równy pętli `on_bar` bar po barze
+  (test `test_desk_no_lookahead_run_equals_incremental`).
+- **JSON bez NaN** — snapshot desku jest sanityzowany, bo przeglądarka
+  (WebSocket + `JSON.parse`) nie zna NaN.
+- **Kill switch spłaszcza** — trip ryzyka od razu zamyka pozycję (redukcja
+  ryzyka jest dozwolona mimo blokady nowych zleceń).
+
+## 4. Trzy pomysły na wykorzystanie darmowych narzędzi
+
+### Pomysł A — „Warsztat strategii" w GitHub Actions (równolegle)
+
+`.github/workflows/backtest.yml`: **matrix 6 strategii × 2 seedy = 12
+równoległych backtestów** na darmowych runnerach Ubuntu; każdy job wypuszcza
+JSON + raport HTML jako artefakt; job `summary` skleja tabelę
+(Sharpe/Sortino/maxDD/kill) do podsumowania runa. Zero własnej infrastruktury
+— GitHub pełni rolę Prefecta (harmonogram, retry, artefakty, logi).
+
+Jak rozszerzać: dodać do matrix `timeframe` (1m/5m/15m) albo parametry
+strategii (`include:` w matrix), limit czasu i koszt = 0 zł.
+
+### Pomysł B — „Obserwatorium" na cronie (realne dane, papierowe zlecenia)
+
+`.github/workflows/desk-live.yml` (co 30 min): CCXT pobiera publiczne OHLCV
+BTC/USDT (fallback: binance→bybit→okx→gate→kucoin, bez kluczy API), desk
+liczy sygnały + risk na ostatnich 1500 świecach, generuje raport HTML, a
+**Playwright (chromium w Actions = „wbudowana przeglądarka") robi screenshot
+pulpitu na żywo**. Artefakty `desk-live-<nr>` tworzą historię obserwatorium;
+tabela metryk w podsumowaniu joba.
+
+Uwaga uczciwa: w piaskownicy deweloperskiej API giełd są zablokowane (sieć
+tylko do GitHub/npm/pypi) — ścieżka CCXT przetestowana jest logicznie i z
+fallbackiem; w Actions internet jest otwarty i działa.
+
+### Pomysł C — „Biurko AI" przez FastMCP (human-in-the-loop)
+
+`quantlab-desk mcp` stawia serwer MCP (FastMCP), z którego agent AI może:
+podać status (`desk_status`), metryki (`desk_metrics`), ostatnie decyzje,
+świece, uruchomić **deterministyczny backtest** (`desk_backtest`), ustawić
+limity (`desk_set_risk`), nacisnąć kill switch (`desk_kill`) i zapytać
+`desk_explain` o granice systemu. Celowo **nie ma** narzędzia „wyślij
+zlecenie na giełdę" — AI może obserwować i proponować, RiskManager + PaperBroker
+egzekwują. To jest dokładnie rola FastMCP z posta („ręce"), ale z bezpiecznikiem
+z `docs/DECISIONS.md`.
+
+## 5. Czego tu świadomie NIE ma
+
+- **Live execution** — PaperBroker tylko; włączenie Freqtrade w trybie
+  dry-run/live to Etap 5 ROADMAP (po walk-forward i paper kilku tygodni).
+- **„Szybkiego zarabiania"** — posty z X obiecują tysiące procent; cytowane
+  tam liczby nie są weryfikowalne (patrz `docs/DECISIONS.md`). Desk służy do
+  badania strategii na realnych kosztach (spread/poślizg/prowizja), a metryki
+  liczone są uczciwie (Sharpe z per-bar returns, DD od szczytu).
+- **Sekretów w repo** — `.gitignore` wyklucza konfigi brokera i `data/`.

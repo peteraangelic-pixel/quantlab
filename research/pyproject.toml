@@ -15,6 +15,16 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest"]
+# Desk: dashboard live + MCP + dane z giełd (rola KLineChart/FastMCP/CCXT).
+desk = ["fastmcp>=2", "ccxt", "fastapi", "uvicorn[standard]", "websockets"]
+# Opcjonalne odpowiedniki z posta — desk działa bez nich (ma własne metryki).
+talib = ["ta-lib"]
+quantstats = ["quantstats", "pandas"]
+skfolio = ["skfolio", "pandas"]
+timescale = ["psycopg[binary]"]
+
+[project.scripts]
+quantlab-desk = "quantlab_research.desk.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
