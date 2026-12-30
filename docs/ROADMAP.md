@@ -100,20 +100,24 @@ Zrealizowane 2026-12-29/30 (`research/quantlab_research/desk/`, 278 testów):
 - Dyscyplina działa: OFI na szumie ma OOS PnL +644, ale **DSR 0.38 →
   accepted=False** — protokół odrzuca (dokładnie cel protokołu).
 
-Dodane 2026-12-30 z analizy 10 postów X (`docs/POSTY-ANALIZA-2026-12-30.md`):
-- **memory_gate.py** — pamięć strat jako twardy filtr: każdy stratny
-  round-trip → rekord (pattern z faktów wejścia + wynik + lekcja; missing =
-  None), pattern uzbraja się po min strat, brama SKIP(≥80)/WATCH(60–79)/clear
-  na nowych wejściach. **„Memory can only say no" — nigdy nie zmienia
-  rozmiaru** (@0xGull, 3,97M wyświetleń). Skipi → JSONL.
-- **audit_skips()** — „niedzielny audyt": skuteczność bloków (dumped/flat/up)
-  N świec po skipie, bez look-ahead; miss_rate > 20% = pamięć zbyt luźna.
-- Kolejność dalej: ticket-ID approval w MCP (wzorzec HyperGrok — „bot, który
-  umie czytać aprobatę, umiałby ją też napisać"), strategie trailing-stop
-  i gap-fade (@evanmori) do matrixa hflab, warunki volume/BTC-filter
-  (@TheoShipsIt), symulator 5-min rynków BTC (Chainlink TWAP 60s, invariant
-  1 UP+1 DOWN=$1) jako badanie selekcji okien (@ZJPG123: skip 7/10 okien
-  odwraca fee-drag na zysk) — paper, bez realnych zakładek (PL).
+Dodane 2026-12-30 z analizy 10 postów X (`docs/POSTY-ANALIZA-2026-12-30.md`)
+— **lista 7-punktowa WDROŻONA** (testy: 323 pass):
+1. ✅ **memory_gate.py** — pamięć strat: patterny z faktów wejścia, brama
+   SKIP/WATCH/clear, nigdy nie zmienia rozmiaru (@0xGull).
+2. ✅ **audit_skips()** — niedzielny audyt: dumped/flat/up bez look-ahead;
+   miss_rate > 20% = pamięć zbyt luźna.
+3. ✅ **trail_stop + gap_fade** w signals.py — matrix CI 8 strategii × 2
+   seedy; hipotezy do walidacji (@evanmori).
+4. ✅ **approvals.py + MCP** — ticket-ID approval (HyperGrok Ask-first):
+   set_risk/resume wymagają ticketu zatwierdzonego poza czatem, ticket
+   jednorazowy z TTL; kill bez ticketu.
+5. ✅ **filtry volume + trend** w composite_vote (@TheoShipsIt, bez 25×);
+   BTC-filter jako proxy EMA, pełny cross-market w crossmarket.py.
+6. ✅ **fivemin.py** — symulator 5-min UP/DOWN BTC, paper only (TWAP 60s,
+   remis→UP, pas cen 5–70¢, selekcja okien, pauza po 3 stratnych dniach);
+   ceny = heurystyka (badamy selekcję, nie realny PnL); live=True → ValueError.
+7. ✅ **tradememory.py** — eksport rekordów strat do schematu tradememory
+   z łańcuchem SHA-256; realny serwer opcjonalnie poza repo (plugin MCP).
 
 **Wyjście z etapu:** 4 tygodnie cronów bez awarii + memory-gate audytowany
 z miss_rate < 20% + przynajmniej jedna konfiguracja z DSR ≥ 0.95 na danych
