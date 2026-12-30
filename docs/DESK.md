@@ -221,3 +221,18 @@ Uruchomienie:
 ```bash
 quantlab-desk hflab --ticks 60000 --folds 4 --enters 0.3,0.4,0.5,0.6,0.7
 ```
+
+### 6d. `desk/memory_gate.py` — pamięć strat mówi tylko NIE (@0xGull)
+
+Każdy stratny round-trip desku → rekord JSONL: `pattern` (deterministyczna
+klasyfikacja z FAKTÓW WEJŚCIA: chase_vertical_run, catch_falling_knife,
+short_blowoff_top, squeeze_false_break, volume_spike_noise, generic),
+fakty (roc3/rsi/atr_pct/bb_bw/vol_ratio; brak danych = None, nigdy zero),
+wynik USD, lekcja. Pattern **uzbraja się po min strat**; brama na nowych
+wejściach: match_score ≥80 → SKIP, 60–79 → WATCH (przepuszczone, size bez
+zmian), <60 → clear. Pamięć NIGDY nie zmienia rozmiaru — może tylko
+zablokować. Skipi logowane osobno → `audit_skips()` liczy (bez look-ahead),
+ile skipów uratowało kapitał (dumped), ile było fałszywych (up);
+miss_rate > 20% = pamięć zbyt luźna. To jest nasza wersja „611 strat
+47 botów" + niedzielnego audytu z artykułu @0xGull (przeniesione z pump.fun
+na nasze świecowe patterny).

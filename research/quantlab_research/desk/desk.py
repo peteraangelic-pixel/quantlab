@@ -20,7 +20,8 @@ from . import portfolio
 from .bars import Bar, bars_to_frame, parse_timeframe
 from .broker import PaperBroker
 from .indicators import compute_indicators, last_valid
-from .risk import RiskLimits, RiskManager
+from .memory_gate import LossMemory, entry_facts
+from .risk import RiskDecision, RiskLimits, RiskManager
 from .signals import SignalContext, make_strategy
 from .store import JsonlStore, ParquetStore  # noqa: F401  (re-export)
 
@@ -59,6 +60,7 @@ class Desk:
         config: "DeskConfig | None" = None,
         store: "JsonlStore | None" = None,
         broker: "PaperBroker | object | None" = None,
+        memory: "LossMemory | None" = None,
     ):
         self.config = config or DeskConfig()
         # Broker można podmienić (MakerBroker w HF Lab, TestnetBroker w demo);
@@ -72,10 +74,54 @@ class Desk:
         self.risk = RiskManager(self.config.risk, self.config.starting_cash)
         self.strategy = make_strategy(self.config.strategy, self.config.strategy_params)
         self.store = store
+        self.memory = memory  # pamięć strat: brama „memory can only say no"
         self.bars: list[dict] = []
         self.decisions: list[dict] = []
         self.equity_curve: list[dict] = []
         self._listeners: list[object] = []
+        self._entry: "dict | None" = None  # otwarta pozycja: side/qty/vwap/facts
+        self._fills_seen: int = 0  # indeks ostatniej filli zaksięgowanej w pamięci
+
+    # -- fakty wejścia / pamięć strat ------------------------------------
+    def _current_facts(self, ind_row: dict, bar: dict, target_weight: "float | None") -> dict:
+        closes = [float(b["close"]) for b in self.bars[-5:]]
+        vol_sma = ind_row.get("vol_sma")
+        vr = None
+        if vol_sma is not None and math.isfinite(float(vol_sma)) and float(vol_sma) > 0:
+            vr = float(bar.get("volume", 0.0)) / float(vol_sma)
+        side = 0.0 if target_weight is None else (1.0 if target_weight > 0 else -1.0)
+        return entry_facts(closes, ind_row, side, vr)
+
+    def _bookkeep_fill(self, fill, ind_row: dict, bar: dict) -> None:
+        """Wejście/dokupienie/zamknięcie/flip → rekord straty do pamięci."""
+        entry = self._entry
+        if entry is not None and fill.qty * entry["side"] < 0:
+            # zamknięcie (lub flip) — realizacja względem vwap wejścia
+            closed = min(abs(fill.qty), abs(entry["qty"]))
+            pnl = (fill.price - entry["vwap"]) * closed * entry["side"] - fill.fee
+            if pnl < -1e-9:
+                self.memory.record_loss(
+                    entry["facts"], int(bar["ts_ms"]), fill.symbol, pnl,
+                    entry.get("reason", "missing"),
+                )
+            remaining = abs(fill.qty) - closed
+            if remaining > 1e-12:  # flip: reszta otwiera przeciwną pozycję
+                facts = self._current_facts(ind_row, bar, fill.qty)
+                self._entry = {"side": 1.0 if fill.qty > 0 else -1.0,
+                               "qty": remaining, "vwap": fill.price,
+                               "facts": facts, "reason": "flip po stopie"}
+            else:
+                self._entry = None
+        elif entry is not None and fill.qty * entry["side"] > 0:
+            total = abs(entry["qty"]) + abs(fill.qty)
+            entry["vwap"] = (entry["vwap"] * abs(entry["qty"])
+                             + fill.price * abs(fill.qty)) / total
+            entry["qty"] = entry["side"] * total
+        else:
+            facts = self._current_facts(ind_row, bar, fill.qty)
+            self._entry = {"side": 1.0 if fill.qty > 0 else -1.0,
+                           "qty": fill.qty, "vwap": fill.price,
+                           "facts": facts, "reason": "entry"}
 
     # -- subskrypcje (dashboard / MCP) ---------------------------------
     def subscribe(self, fn) -> None:
@@ -129,6 +175,18 @@ class Desk:
         sig = self.strategy(ctx)
         rd = self.risk.check(sig.target_weight, price, ts_ms, position, equity)
 
+        # Memory gate (@0xGull: "memory can only say no"). Sprawdzamy tylko
+        # NOWE wejścia (would_trade); flatten na kill switchu przechodzi
+        # zawsze — redukcja ryzyka nie może być blokowana przez pamięć.
+        memory_verdict = None
+        if self.memory is not None and rd.allowed and rd.would_trade:
+            facts_now = self._current_facts(ind_row, bar, sig.target_weight)
+            memory_verdict = self.memory.check(facts_now)
+            if not memory_verdict.allowed:
+                rd = RiskDecision(False, memory_verdict.reason, None)
+                self.memory.record_skip(ts_ms, memory_verdict.pattern,
+                                        memory_verdict.score, price)
+
         fill = None
         if rd.allowed and rd.would_trade and rd.clamped_weight is not None:
             target_units = rd.clamped_weight * equity / price
@@ -145,6 +203,13 @@ class Desk:
             else:
                 fill = self.broker.market_order(self.config.symbol, 0.0, price, ts_ms)
 
+        # Księgowanie wejść/wyjść do pamięci strat (patterny tagowane z
+        # FAKTÓW WEJŚCIA; realizacja liczona z filli).
+        if self.memory is not None:
+            for f in self.broker.fills[self._fills_seen:]:
+                self._bookkeep_fill(f, ind_row, bar)
+            self._fills_seen = len(self.broker.fills)
+
         equity = self.broker.equity({self.config.symbol: price})
         position = self.broker.position(self.config.symbol)
         decision = {
@@ -157,6 +222,9 @@ class Desk:
             "allowed": bool(rd.allowed),
             "risk_reason": rd.reason,
             "clamped_weight": rd.clamped_weight,
+            "memory": (None if memory_verdict is None else
+                       {"level": memory_verdict.level, "pattern": memory_verdict.pattern,
+                        "score": memory_verdict.score}),
             "fill": fill.to_dict() if fill else None,
             "equity": equity,
             "cash": self.broker.cash,
@@ -239,6 +307,11 @@ class Desk:
                 "risk": self.risk.snapshot(
                     self.broker.equity({self.config.symbol: last_price})
                 ),
+                "memory": (None if self.memory is None else {
+                    "losses": len([r for r in self.memory.records if r.get("type") == "loss"]),
+                    "skips": len(self.memory.skips()),
+                    "stats": self.memory.stats(),
+                }),
                 "metrics": self.summary(),
                 "last_price": last_price,
             }
