@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        strategy: [rsi, macd, dual_ema, donchian, vote, buy_and_hold]
+        strategy: [rsi, macd, dual_ema, donchian, vote, buy_and_hold, trail_stop, gap_fade]
         seed: [7, 21]
     steps:
       - uses: actions/checkout@v4
