@@ -1,0 +1,68 @@
+name: desk-live
+
+# Obserwatorium na żywo (Pomysł 2 z docs/DESK.md):
+# - cron = harmonogram „Prefect" (co 30 min, ręcznie też można),
+# - CCXT (publiczne OHLCV, bez kluczy) podaje realne dane,
+# - desk liczy sygnały + risk + PaperBroker,
+# - raport HTML + JSON jako artefakty (każdy run = historia),
+# - Playwright (chromium = „wbudowana przeglądarka" Actions) robi zrzut
+#   pulpitu dashboardu na żywo.
+#
+# Uwaga: to NIE jest trading na giełdzie — tylko odczyt + papierowy desk.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  live-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalacja pakietu + przeglądarka (Playwright)
+        run: |
+          pip install -e "./research[desk]"
+          pip install playwright
+          playwright install chromium --with-deps
+      - name: Live desk na danych publicznych (BTC/USDT 1m)
+        run: |
+          mkdir -p out/live
+          python -m quantlab_research.desk.live \
+            --symbol BTC/USDT --timeframe 1m --limit 1500 \
+            --strategy vote --out-dir out/live
+      - name: Screenshot pulpitu na żywo
+        run: python research/scripts/ci_screenshot.py --out out/live/desktop.png --port 8001
+      - name: Podsumowanie (metryki live)
+        run: |
+          python - <<'PY'
+          import json, glob, os, sys
+          files = sorted(glob.glob("out/live/summary-*.json"))
+          if not files:
+              sys.exit("brak summary-*.json — live nie wygenerował wyniku")
+          s = json.load(open(files[-1]))
+          lines = [
+              f"## Desk live — {s.get('symbol')} ({s.get('timeframe')}, {s.get('strategy')})",
+              "",
+              f"- equity: **{s.get('final_equity', 0):,.2f}** (start {s.get('starting_cash', 0):,.2f})",
+              f"- PnL: **{s.get('total_pnl', 0):+,.2f}**, fill: {s.get('n_fills', 0)}",
+              f"- Sharpe: {s.get('sharpe', 0):.2f}, maxDD: {100*s.get('max_drawdown', 0):.1f}%",
+              f"- kill switch: {'ON' if s.get('kill_switch') else 'off'}",
+              "",
+              "_Papierowy desk — brak zleceń na giełdę._",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-live-${{ github.run_number }}
+          path: out/live/
+          retention-days: 30

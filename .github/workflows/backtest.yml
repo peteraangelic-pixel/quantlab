@@ -1,0 +1,94 @@
+name: backtest
+
+# Warsztat strategii w CI (Pomysł 1 z docs/DESK.md):
+# - job testów jednostkowych,
+# - matrix RÓWNOLEGŁYCH backtestów (strategia × okno danych),
+# - agregacja wyników do tabeli porównawczej w podsumowaniu joba.
+# Wszystko na darmowych runnerach Ubuntu — rola „Prefect" (harmonogram/retry)
+# pełni tu sam GitHub Actions.
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["research/**", ".github/workflows/backtest.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalacja pakietu (z zależnościami desku)
+        run: pip install -e "./research[desk]"
+      - name: Doctor (środowisko)
+        run: quantlab-desk doctor
+      - name: Testy
+        run: pytest research/tests -q
+
+  strategies:
+    needs: tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        strategy: [rsi, macd, dual_ema, donchian, vote, buy_and_hold]
+        seed: [7, 21]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalacja pakietu
+        run: pip install -e "./research[desk]"
+      - name: Backtest ${{ matrix.strategy }} (seed=${{ matrix.seed }})
+        run: |
+          mkdir -p out/matrix
+          quantlab-desk backtest \
+            --strategy ${{ matrix.strategy }} \
+            --seed ${{ matrix.seed }} \
+            --n 1500 \
+            --json out/matrix/${{ matrix.strategy }}-${{ matrix.seed }}.json \
+            --report out/matrix/${{ matrix.strategy }}-${{ matrix.seed }}.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.strategy }}-${{ matrix.seed }}
+          path: out/matrix/
+
+  summary:
+    needs: strategies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts/
+      - name: Tabela porównawcza (Sharpe / PnL / DD / kill)
+        run: |
+          python - <<'PY'
+          import json, glob, os
+          rows = []
+          for f in sorted(glob.glob("artifacts/results-*/*.json")):
+              s = json.load(open(f))
+              name = os.path.basename(f)[:-5]
+              rows.append((name, s))
+          rows.sort(key=lambda kv: kv[1].get("sharpe", -999))
+          lines = [
+              "| run | strategia | seed | PnL | Sharpe | Sortino | maxDD | fills | kill |",
+              "|---|---|---|---|---|---|---|---|---|",
+          ]
+          for name, s in rows:
+              strat, seed = name.rsplit("-", 1)
+              lines.append(
+                  f"| {name} | {strat} | {seed} "
+                  f"| {s.get('total_pnl', 0):+.2f} | {s.get('sharpe', 0):.2f} "
+                  f"| {s.get('sortino', 0):.2f} | {100*s.get('max_drawdown', 0):.1f}% "
+                  f"| {s.get('n_fills', 0)} | {'ON' if s.get('kill_switch') else 'off'} |"
+              )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY

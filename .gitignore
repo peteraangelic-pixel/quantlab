@@ -1,8 +1,12 @@
 /target
 /data
 config/recorder.toml
+.venv/
 research/.venv
 __pycache__/
 *.pyc
-*.egg-info/
 .ipynb_checkpoints/
+*.egg-info/
+*.parquet
+report.html
+.arena/

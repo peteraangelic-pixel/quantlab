@@ -1,0 +1,60 @@
+name: hflab
+
+# Nocna pętla uczenia się HF Microstructure Lab (docs/DESK.md §6):
+# 1. dane: CCXT (realne OHLCV; fallback syntetyki gdy sieć padnie),
+# 2. mikrostruktura: OFI/spread/intensywność z ticków lub świec,
+# 3. walk-forward po gridzie progów OFI (expanding window, parametry
+#    z treningu, metryki OOS),
+# 4. deflated Sharpe (korekta o liczbę prób) — akceptacja tylko >= 0.95,
+# 5. rejestr eksperymentów (JSONL artefakt) + retrain → best_config.json,
+# 6. tabela wyników w podsumowaniu runa.
+#
+# To jest „uczenie się z transakcji" z protokołu DECISIONS.md: ewolucja
+# reguł na realnych kosztach, bez neuronu i bez look-ahead.
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalacja pakietu
+        run: pip install -e "./research[desk]"
+      - name: Walk-forward + rejestr + retrain
+        run: |
+          mkdir -p out/hflab
+          python -m quantlab_research.desk.cli hflab \
+            --ticks 60000 --folds 4 \
+            --enters 0.3,0.4,0.5,0.6,0.7 \
+            --out-dir out/hflab
+      - name: Podsumowanie (DSR + najlepsza konfiguracja)
+        run: |
+          python - <<'PY'
+          import json, os
+          best = json.load(open("out/hflab/best_config.json"))
+          lines = ["## HF Lab — nocna pętla uczenia", "",
+                   f"- najlepsza konfiguracja: `{json.dumps(best['params'])}`",
+                   f"- średni OOS Sharpe: {best['mean_oos_sharpe']:.2f}",
+                   f"- średni OOS PnL: {best['mean_oos_pnl']:+.2f}",
+                   f"- foldy: {best['folds']}, kandydatów: {best['candidates']}",
+                   "",
+                   "_DSR >= 0.95 = akceptacja; poniżej = dalej tylko paper._"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("\n".join(lines) + "\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hflab-experiments-${{ github.run_number }}
+          path: out/hflab/
+          retention-days: 90
