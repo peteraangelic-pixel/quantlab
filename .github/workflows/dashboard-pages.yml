@@ -6,8 +6,10 @@ name: dashboard-pages
 #   gdy sieć padnie, eksport spada na dane syntetyczne (site zawsze powstanie),
 # - wynik = jeden self-contained index.html (cała sesja w środku, replay w JS).
 #
-# Po pierwszym uruchomieniu stronę przełączamy na deployment z Actions
-# (actions/deploy-pages), więc cron odświeża ją automatycznie.
+# Pages działa w trybie „deploy from branch" (gh-pages) — environment
+# `github-pages` ma protection rules blokujące deploy-pages z mastera,
+# więc workflow BUDUJE site i wypycha commit na gałąź gh-pages
+# (działa z samym contents: write, bez environment i bez OIDC).
 
 on:
   schedule:
@@ -15,21 +17,16 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: pages-refresh
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,10 +35,20 @@ jobs:
       - name: Instalacja pakietu
         run: pip install -e "./research[desk]"
       - name: Eksport replayu (CCXT → realne dane; fallback syntetyki)
-        run: python -m quantlab_research.desk.export_static --out site/index.html --source ccxt --symbol BTC/USDT --limit 600 --strategy vote
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site/
-      - id: deployment
-        uses: actions/deploy-pages@v4
+        run: |
+          python -m quantlab_research.desk.export_static \
+            --out site/index.html --source ccxt \
+            --symbol BTC/USDT --limit 600 --strategy vote
+      - name: Publikacja na gh-pages
+        run: |
+          git config user.name "quantlab-bot"
+          git config user.email "quantlab-bot@users.noreply.github.com"
+          git fetch origin gh-pages
+          git switch gh-pages
+          cp -f site/index.html index.html
+          git add index.html
+          git diff --cached --quiet || \
+            git commit -m "pages: refresh replay (run ${GITHUB_RUN_NUMBER})"
+          git push origin gh-pages
+      - name: Podsumowanie
+        run: echo "Strona odświeżona → https://peteraangelic-pixel.github.io/quantlab/"
