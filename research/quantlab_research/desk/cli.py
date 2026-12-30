@@ -138,6 +138,22 @@ def _cmd_mcp(args) -> int:
     return 0
 
 
+def _cmd_fivemin(args) -> int:
+    from .fivemin import FiveMinConfig, simulate
+    from .synthetic import generate_bars
+
+    bars = generate_bars(n=args.n, timeframe_ms=_tf(args.timeframe),
+                         seed=args.seed)
+    cfg = FiveMinConfig(fee_rate=args.fee, min_price=args.min_price,
+                        max_price=args.max_price, edge_min=args.edge)
+    s = simulate(bars, cfg, out=args.out)
+    print(json.dumps(s, indent=2, ensure_ascii=False))
+    print(f"\nPAPER ONLY — okna: {s['windows_seen']}, wejścia: {s['entered']}, "
+          f"skip-rate: {s['skip_rate']:.0%}, PnL: {s['pnl_usd']:+.2f} USD "
+          f"(opłaty {s['fees_usd']:.2f}). Wyniki → {args.out}")
+    return 0
+
+
 def _cmd_hflab(args) -> int:
     """HF Microstructure Lab: ticki → OFI → walk-forward → rejestr → retrain."""
     from .learning import ExperimentStore, retrain, walk_forward
@@ -243,6 +259,20 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--weight", type=float, default=0.5)
     h.add_argument("--out-dir", default="out/hflab")
     h.set_defaults(func=_cmd_hflab)
+
+    fm = sub.add_parser("fivemin",
+                        help="symulator 5-min UP/DOWN BTC — WYŁĄCZNIE paper "
+                             "(Polymarket jako arena wykonawcza wykluczony w PL)")
+    fm.add_argument("--n", type=int, default=3000, help="liczba świec syntetycznych")
+    fm.add_argument("--timeframe", default="1m",
+                    help="rozdzielczość świec (5s/10s daje gęstszy TWAP)")
+    fm.add_argument("--seed", type=int, default=11)
+    fm.add_argument("--fee", type=float, default=0.02)
+    fm.add_argument("--min-price", type=float, default=0.05)
+    fm.add_argument("--max-price", type=float, default=0.70)
+    fm.add_argument("--edge", type=float, default=0.02)
+    fm.add_argument("--out", default="out/fivemin/fivemin.json")
+    fm.set_defaults(func=_cmd_fivemin)
     return p
 
 

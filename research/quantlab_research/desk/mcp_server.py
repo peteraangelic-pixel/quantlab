@@ -18,14 +18,18 @@ from pathlib import Path
 
 from fastmcp import FastMCP
 
+from .approvals import ApprovalError, ApprovalGate
 from .desk import Desk, DeskConfig
 from .report import generate_html_report
 from .risk import RiskLimits
 from .signals import STRATEGIES
 from .synthetic import generate_bars
 
+MUTATING_ACTIONS = ("set_risk", "resume")
 
-def create_mcp(desk: "Desk | None" = None) -> FastMCP:
+
+def create_mcp(desk: "Desk | None" = None,
+               approval: "ApprovalGate | None" = None) -> FastMCP:
     if desk is None:
         # Tryb „read-only demo": desk na syntetycznych danych, bez źródła live.
         bars = generate_bars(n=600, seed=7)
@@ -34,8 +38,45 @@ def create_mcp(desk: "Desk | None" = None) -> FastMCP:
                        risk=RiskLimits(max_daily_loss_pct=0.08))
         )
         desk.run(bars)
+    if approval is None:
+        approval = ApprovalGate(Path("out") / "approvals.jsonl")
+
+    def _mutate(action: str, ticket_id: "str | None", apply: "callable", args_note: str) -> dict:
+        """Wspólna ścieżka akcji mutujących: consume ticketu → wykonanie."""
+        if not ticket_id:
+            req = approval.request(action, reason="auto-request z MCP")
+            return {
+                "error": f"akcja {action!r} wymaga zatwierdzenia poza czatem "
+                         "(wzorzec HyperGrok Ask-first). Ticket utworzony.",
+                "ticket": req,
+                "next_step": f"człowiek zatwierdza: desk_approve('{req['ticket_id']}'), "
+                             f"potem powtórz z ticket_id='{req['ticket_id']}'",
+                "args_note": args_note,
+            }
+        try:
+            approval.consume(ticket_id, action)
+        except ApprovalError as exc:
+            return {"error": str(exc)}
+        return apply()
 
     mcp = FastMCP("quantlab-desk")
+
+    @mcp.tool
+    def desk_request_approval(action: str, args_json: str = "{}",
+                              reason: str = "") -> dict:
+        """Poproś o TICKET na akcję mutującą (set_risk/resume).
+
+        Zatwierdzenie następuje POZA czatem (human-in-the-loop); LLM może
+        tylko zaproponować. Zwraca ticket_id do powtórzenia akcji.
+        """
+        try:
+            args = json.loads(args_json) if args_json else {}
+        except json.JSONDecodeError as exc:
+            return {"error": f"args_json nie jest JSON: {exc}"}
+        if action not in MUTATING_ACTIONS:
+            return {"error": f"nieznana akcja {action!r}; dozwolone: {MUTATING_ACTIONS}"}
+        return approval.request(action, args, reason=reason)
+
 
     @mcp.tool
     def desk_status() -> dict:
@@ -81,24 +122,38 @@ def create_mcp(desk: "Desk | None" = None) -> FastMCP:
         return d.run(bars)
 
     @mcp.tool
-    def desk_set_risk(name: str, value: float) -> dict:
-        """Ustaw limit ryzyka (max_position_units, max_daily_loss_pct, ...)."""
-        try:
-            return desk.set_risk(name, value)
-        except ValueError as exc:
-            return {"error": str(exc)}
+    def desk_set_risk(name: str, value: float, ticket_id: "str | None" = None) -> dict:
+        """Ustaw limit ryzyka — WYMAGA ticket-ID (desk_request_approval)."""
+        def apply():
+            try:
+                return desk.set_risk(name, value)
+            except ValueError as exc:
+                return {"error": str(exc)}
+        return _mutate("set_risk", ticket_id, apply,
+                       f"{{\"name\": \"{name}\", \"value\": {value}}}")
 
     @mcp.tool
     def desk_kill(reason: str = "kill switch z MCP") -> dict:
-        """Zatrzymaj otwieranie nowych pozycji (odwracalne)."""
+        """Zatrzymaj otwieranie nowych pozycji (odwracalne).
+
+        BEZ ticketu — redukcja ryzyka nie może być zablokowana biurokracją
+        (ta sama zasada co flatten na kill switchu w desk.py).
+        """
         desk.kill(reason)
         return {"kill_switch": True, "reason": reason}
 
     @mcp.tool
-    def desk_resume() -> dict:
-        """Wyłącz kill switch."""
-        desk.resume()
-        return {"kill_switch": False}
+    def desk_resume(ticket_id: "str | None" = None) -> dict:
+        """Wyłącz kill switch — WYMAGA ticket-ID (wznowienie = zwiększa ryzyko)."""
+        def apply():
+            desk.resume()
+            return {"kill_switch": False}
+        return _mutate("resume", ticket_id, apply, "{}")
+
+    @mcp.tool
+    def desk_list_approvals() -> list:
+        """Rejestr ticketów zatwierdzeń (pending/approved/used/expired)."""
+        return approval.list()
 
     @mcp.tool
     def desk_report() -> str:
@@ -114,7 +169,10 @@ def create_mcp(desk: "Desk | None" = None) -> FastMCP:
             "quantlab desk: papierowy backtest/replay na zamkniętych świecach. "
             "Przepływ: bar -> wskaźniki -> sygnał -> risk manager -> PaperBroker -> log. "
             "NIE wysyła zleceń na giełdę. Nie ma live feed bez źródła. "
-            "Kill switch i limity znajdują się w RiskManager, poza zasięgiem AI."
+            "Kill switch i limity znajdują się w RiskManager, poza zasięgiem AI. "
+            "Akcje mutujące (set_risk, resume) wymagają TICKET-ID zatwierdzonego "
+            "POZA czatem (desk_request_approval → człowiek → desk_approve → "
+            "powtórz akcję z ticket_id). Kill nie wymaga ticketu (redukcja ryzyka)."
         )
 
     return mcp

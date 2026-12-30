@@ -236,3 +236,24 @@ ile skipów uratowało kapitał (dumped), ile było fałszywych (up);
 miss_rate > 20% = pamięć zbyt luźna. To jest nasza wersja „611 strat
 47 botów" + niedzielnego audytu z artykułu @0xGull (przeniesione z pump.fun
 na nasze świecowe patterny).
+
+### 6e. Wdrożenia z analizy postów 2026-12-30 (lista 7-punktowa — gotowa)
+
+| # | Punkt | Moduł / narzędzie |
+|---|---|---|
+| 1 | memory gate (pamięć = tylko NIE) | `memory_gate.py` (§6d) |
+| 2 | niedzielny audyt skipów (dumped/flat/up) | `memory_gate.audit_skips` |
+| 3 | trailing-stop + gap-fade (@evanmori) | `signals.trail_stop`, `signals.gap_fade` — matrix CI 8 strategii × 2 seedy |
+| 4 | ticket-ID approval (@HyperGrok Ask-first) | `approvals.py` + MCP `desk_request_approval` / `desk_approve` (§6b) |
+| 5 | filtry volume + trend w composite_vote (@TheoShipsIt, bez dźwigni) | `signals.composite_vote(min_vol_ratio=…, trend_filter=True)` — BTC-filter to proxy EMA; pełny cross-market: `crossmarket.py` |
+| 6 | symulator 5-min UP/DOWN BTC — paper only (@ZJPG123) | `fivemin.py` + CLI `quantlab-desk fivemin` |
+| 7 | tradememory-protocol jako opcjonalny plugin MCP (mnemox-ai) | `tradememory.py` — eksport rekordów + łańcuch SHA-256; realny serwer poza repo (uvx/npx) |
+
+Uwagi uczciwości:
+- **fivemin**: ceny udziału są heurystyką (brak replay CLOB) — badamy
+  SELEKCJĘ okien, nie realny PnL; rozliczenie TWAP 60 s spłaszcza końcówkę;
+  `live=True` podnosi ValueError (Polymarket wykluczony w PL).
+- **approvals**: LLM może tylko PROSIĆ o ticket; zatwierdza człowiek
+  poza czatem; ticket działa dokładnie raz i wygasa (TTL 10 min);
+  `desk_kill` bez ticketu (redukcja ryzyka nie czeka na biurokrację).
+- **trail/gap-fade**: hipotezy do walidacji walk-forward + DSR, nie reguły.

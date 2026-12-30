@@ -135,13 +135,115 @@ def donchian_breakout(period: int = 20, weight: float = 0.5):
     return strat
 
 
+def trail_stop(momentum_bars: int = 5, trail_pct: float = 0.010, weight: float = 0.5):
+    """Wejście w kierunku pędu, wyjście trailing-stoppem (@evanmori).
+
+    Stan (ekstremum od wejścia) trzymamy w domknięciu — fabryka tworzy
+    świeżą instancję na każdy run/fold, więc determinizm jest zachowany.
+    Wyjście to ZAWSZE waga 0 (spłaszczenie), nigdy odwrócenie.
+    """
+
+    def strat(ctx: SignalContext) -> Signal:
+        state = getattr(strat, "_state", None)
+        if state is None:
+            state = {"side": 0.0, "ext": float("nan")}
+            strat._state = state  # noqa: SLF001 — celowo, patrz docstring
+        bars = ctx.bars
+        n = bars.height
+        if n < momentum_bars + 2:
+            return Signal(None, "trail: rozgrzewka")
+        base = float(bars["close"][n - 1 - momentum_bars])
+        roc = ctx.price / base - 1.0 if base > 0 else 0.0
+
+        if state["side"] == 0.0:
+            if roc > 0:
+                state["side"], state["ext"] = 1.0, ctx.price
+                return Signal(weight, f"trail: long (roc{momentum_bars}={roc:+.3%})",
+                              meta={"roc": roc})
+            if roc < 0:
+                state["side"], state["ext"] = -1.0, ctx.price
+                return Signal(-weight, f"trail: short (roc{momentum_bars}={roc:+.3%})",
+                              meta={"roc": roc})
+            return Signal(None, "trail: bez pędu")
+
+        # w pozycji: aktualizuj ekstremum, sprawdzaj retracement
+        side = state["side"]
+        ext = state["ext"]
+        state["ext"] = max(ext, ctx.price) if side > 0 else min(ext, ctx.price)
+        retrace = (state["ext"] - ctx.price) / state["ext"] if side > 0 else \
+                  (ctx.price - state["ext"]) / state["ext"]
+        if retrace >= trail_pct:
+            state["side"], state["ext"] = 0.0, float("nan")
+            return Signal(0.0, f"trail: stop {retrace:.2%} od ekstremum",
+                          meta={"retrace": retrace})
+        return Signal(None, f"trail: trzymaj (retrace {retrace:.2%})")
+
+    return strat
+
+
+def gap_fade(lookback: int = 15, gap_pct: float = 0.006, exit_bars: int = 10,
+             weight: float = 0.35):
+    """Fade impulsu: skok ≥ gap_pct w lookback świec → przeciwna strona.
+
+    Odpowiednik „fade the opening gap" @evanmori przeniesiony na 1m krypto:
+    pionowy ruch bez kontynuacji wraca do punktu startu częściej, niż
+    kontynuuje — ale to HIPOTEZA do walidacji, nie reguła. Wyjście: gap
+    domknięty, upływ exit_bars świec albo przeciwny sygnał pędu.
+    """
+
+    def strat(ctx: SignalContext) -> Signal:
+        state = getattr(strat, "_state", None)
+        if state is None:
+            state = {"entry_bar": None, "start": float("nan"), "side": 0.0}
+            strat._state = state  # noqa: SLF001
+        bars = ctx.bars
+        n = bars.height
+        if n < lookback + 1:
+            return Signal(None, "gapfade: rozgrzewka")
+        start = float(bars["close"][n - 1 - lookback])
+        gap = ctx.price / start - 1.0 if start > 0 else 0.0
+
+        if state["entry_bar"] is None:
+            if abs(gap) >= gap_pct:
+                state["entry_bar"] = ctx.ts_ms
+                state["start"] = start
+                state["side"] = -1.0 if gap > 0 else 1.0
+                w = weight * state["side"]
+                return Signal(w, f"gapfade: fade gapu {gap:+.2%} → "
+                              f"{'short' if gap > 0 else 'long'}", meta={"gap": gap})
+            return Signal(None, f"gapfade: gap {gap:+.3%} poniżej progu")
+
+        bars_in = 0
+        for i in range(n - 1, -1, -1):
+            if int(bars["ts_ms"][i]) <= state["entry_bar"]:
+                break
+            bars_in += 1
+        closed = abs(ctx.price / state["start"] - 1.0) < gap_pct / 3.0
+        if closed or bars_in >= exit_bars:
+            reason = "gap domknięty" if closed else f"limit {bars_in} świec"
+            state["entry_bar"], state["side"] = None, 0.0
+            return Signal(0.0, f"gapfade: wyjście ({reason})", meta={"bars_in": bars_in})
+        return Signal(None, f"gapfade: trzymaj ({bars_in}/{exit_bars})")
+
+    return strat
+
+
 def composite_vote(
-    strategies: "list[tuple[object, float]] | None" = None, weight: float = 0.5
+    strategies: "list[tuple[object, float]] | None" = None, weight: float = 0.5,
+    min_vol_ratio: "float | None" = None, trend_filter: bool = False,
 ):
     """Głosowanie kilku strategii: średnia ważona głosów (-1/0/+1).
 
     To NIE jest „AI" — to deterministyczny ensemble, przykład tego, jak desk
     łączy sygnały, zanim nastąpi walidacja.
+
+    Filtry (@TheoShipsIt, bez dźwigni i bez magii):
+    - `min_vol_ratio` — wymóg wolumenu: volume/vol_sma >= próg dla NOWEGO
+      wejścia (w oryginale „VOLUME >= 2.5x avg 30m"); brak danych = brak
+      wejścia (nie zgadujemy). Wyjścia/redukcje przechodzą zawsze.
+    - `trend_filter` — głosy tylko W KIERUNKU trendu (ema_fast vs ema_slow
+      na instrumencie; to PROXY filtra BTC — pełny cross-market z prawdziwą
+      serią BTC liczy crossmarket.py).
     """
 
     if strategies is None:
@@ -169,8 +271,38 @@ def composite_vote(
         elif score < -0.33:
             target = -weight
         else:
-            target = None
-        return Signal(target, "vote=" + "; ".join(parts[:3]), meta={"score": score})
+            return Signal(None, "vote=" + "; ".join(parts[:3]), meta={"score": score})
+
+        # filtry wiążą tylko NOWE wejścia / zwiększenie ekspozycji
+        vote_dir = 1.0 if target > 0 else -1.0
+        increases = vote_dir * ctx.position < 0 or (
+            vote_dir * ctx.position == 0 and ctx.position == 0.0
+        )
+        if increases:
+            if min_vol_ratio is not None:
+                vol_sma = ctx.last("vol_sma") if "vol_sma" in ctx.ind else float("nan")
+                vol = float(ctx.bars["volume"][-1])
+                if vol_sma != vol_sma or vol_sma <= 0:
+                    return Signal(None, "vote: filtr wolumenu — brak danych vol_sma "
+                                         "(no data = no entry)", meta={"score": score})
+                ratio = vol / vol_sma
+                if ratio < min_vol_ratio:
+                    return Signal(None, f"vote: filtr wolumenu {ratio:.2f}x < "
+                                  f"{min_vol_ratio:.2f}x (TheoShipsIt)", meta={"score": score})
+            if trend_filter:
+                ef = ctx.last("ema_fast") if "ema_fast" in ctx.ind else float("nan")
+                es = ctx.last("ema_slow") if "ema_slow" in ctx.ind else float("nan")
+                if ef != ef or es != es:
+                    return Signal(None, "vote: filtr trendu — brak danych EMA "
+                                         "(no data = no entry)", meta={"score": score})
+                if vote_dir > 0 and ef < es:
+                    return Signal(None, "vote: filtr trendu — long pod EMA slow "
+                                         "(trend proxy)", meta={"score": score})
+                if vote_dir < 0 and ef > es:
+                    return Signal(None, "vote: filtr trendu — short nad EMA slow "
+                                         "(trend proxy)", meta={"score": score})
+        return Signal(target, "vote=" + "; ".join(parts[:3]),
+                      meta={"score": score})
 
     return strat
 
@@ -181,6 +313,8 @@ STRATEGIES = {
     "macd": macd_momentum,
     "dual_ema": dual_ema_trend,
     "donchian": donchian_breakout,
+    "trail_stop": trail_stop,
+    "gap_fade": gap_fade,
     "vote": composite_vote,
 }
 
