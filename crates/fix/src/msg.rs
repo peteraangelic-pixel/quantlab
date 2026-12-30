@@ -99,7 +99,15 @@ mod tests {
 
     #[test]
     fn roundtrip() {
-        let bytes = build("A", 1, "s", "cServer", "QUOTE", "QUOTE", &[(98, "0".into())]);
+        let bytes = build(
+            "A",
+            1,
+            "s",
+            "cServer",
+            "QUOTE",
+            "QUOTE",
+            &[(98, "0".into())],
+        );
         let msg = parse(&bytes);
         assert_eq!(msg.msg_type(), "A");
         assert_eq!(msg.get(34), Some("1"));

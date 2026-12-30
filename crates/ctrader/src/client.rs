@@ -40,10 +40,17 @@ impl FrameSender {
 }
 
 /// Zdarzenia przychodzące istotne dla warstwy wyżej.
+///
+/// Warianty różnią się rozmiarem (spot jest mały, ExecutionEvent duży), ale
+/// pudełkowanie ich tutaj oznaczałoby alokację na KAŻDY tick — a spotów lecą
+/// dziesiątki tysięcy na godzinę. Rozmiar enuma płacimy raz, na stosie.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug)]
 pub enum Event {
     Spot(ProtoOaSpotEvent),
     ExecutionEvent(ProtoOaExecutionEvent),
+    /// Błąd żądania zleceniowego (ORDER_ERROR_EVENT) — nie zrywa sesji.
+    OrderError(ProtoOaOrderErrorEvent),
     Error(ProtoOaErrorRes),
     Heartbeat,
     /// Nierozpoznany/nieobsługiwany typ ramki (payloadType).
@@ -64,6 +71,11 @@ fn classify(frame: ProtoMessage) -> Event {
     } else if pt == ProtoOaPayloadType::ProtoOaExecutionEvent as u32 {
         match ProtoOaExecutionEvent::decode(payload) {
             Ok(e) => Event::ExecutionEvent(e),
+            Err(_) => Event::Other(pt, frame),
+        }
+    } else if pt == ProtoOaPayloadType::ProtoOaOrderErrorEvent as u32 {
+        match ProtoOaOrderErrorEvent::decode(payload) {
+            Ok(e) => Event::OrderError(e),
             Err(_) => Event::Other(pt, frame),
         }
     } else if pt == ProtoOaPayloadType::ProtoOaErrorRes as u32 {
@@ -102,7 +114,10 @@ pub async fn connect(host: &str, port: u16) -> Result<CTraderSession> {
         .with_context(|| format!("TCP connect {host}:{port}"))?;
     tcp.set_nodelay(true)?;
     let server_name = ServerName::try_from(host.to_string())?;
-    let tls = connector.connect(server_name, tcp).await.context("TLS handshake")?;
+    let tls = connector
+        .connect(server_name, tcp)
+        .await
+        .context("TLS handshake")?;
 
     let boxed: Box<dyn Stream> = Box::new(tls);
     let (reader, mut writer) = tokio::io::split(boxed);
@@ -212,6 +227,125 @@ impl CTraderSession {
             )
             .await?;
         Ok(res.symbol)
+    }
+
+    /// Konta przypięte do access tokenu — do discovery ctidTraderAccountId
+    /// (ctid ≠ login FIX; wzór użycia: examples/auth_check.rs).
+    pub async fn account_list(
+        &mut self,
+        access_token: &str,
+    ) -> Result<Vec<ProtoOaCtidTraderAccount>> {
+        let res: ProtoOaGetAccountListByAccessTokenRes = self
+            .request(
+                ProtoOaPayloadType::ProtoOaGetAccountsByAccessTokenReq,
+                &ProtoOaGetAccountListByAccessTokenReq {
+                    payload_type: None,
+                    access_token: access_token.to_string(),
+                },
+                ProtoOaPayloadType::ProtoOaGetAccountsByAccessTokenRes,
+            )
+            .await?;
+        Ok(res.ctid_trader_account)
+    }
+
+    /// Otwarte pozycje i wiszące zlecenia konta (ProtoOAReconcileReq).
+    pub async fn reconcile(&mut self, account_id: i64) -> Result<ProtoOaReconcileRes> {
+        self.request(
+            ProtoOaPayloadType::ProtoOaReconcileReq,
+            &ProtoOaReconcileReq {
+                payload_type: None,
+                ctid_trader_account_id: account_id,
+                return_protection_orders: None,
+            },
+            ProtoOaPayloadType::ProtoOaReconcileRes,
+        )
+        .await
+    }
+
+    /// Historia zleceń konta w oknie czasu — do wyjaśniania losu zleceń
+    /// po timeoucie (odpowiednik FIX 35=H w warstwie Open API).
+    pub async fn order_list(
+        &mut self,
+        account_id: i64,
+        from_ts_ms: i64,
+        to_ts_ms: i64,
+    ) -> Result<Vec<ProtoOaOrder>> {
+        let res: ProtoOaOrderListRes = self
+            .request(
+                ProtoOaPayloadType::ProtoOaOrderListReq,
+                &ProtoOaOrderListReq {
+                    payload_type: None,
+                    ctid_trader_account_id: account_id,
+                    from_timestamp: Some(from_ts_ms),
+                    to_timestamp: Some(to_ts_ms),
+                },
+                ProtoOaPayloadType::ProtoOaOrderListRes,
+            )
+            .await?;
+        Ok(res.order)
+    }
+
+    /// Historyczne trendbary symbolu (ProtoOAGetTrendbarsReq). Zakres w ms
+    /// epoki; serwer ogranicza wielkość odpowiedzi — wołający dzieli zakres
+    /// na kawałki i skleja.
+    pub async fn get_trendbars(
+        &mut self,
+        account_id: i64,
+        symbol_id: i64,
+        period: ProtoOaTrendbarPeriod,
+        from_ts_ms: i64,
+        to_ts_ms: i64,
+    ) -> Result<ProtoOaGetTrendbarsRes> {
+        self.request(
+            ProtoOaPayloadType::ProtoOaGetTrendbarsReq,
+            &ProtoOaGetTrendbarsReq {
+                payload_type: None,
+                ctid_trader_account_id: account_id,
+                from_timestamp: Some(from_ts_ms),
+                to_timestamp: Some(to_ts_ms),
+                period: period as i32,
+                symbol_id,
+                count: None,
+            },
+            ProtoOaPayloadType::ProtoOaGetTrendbarsRes,
+        )
+        .await
+    }
+
+    /// Pełne detale symboli (min/step/max volume, digits, schedule) —
+    /// ProtoOASymbolByIdReq przyjmuje listę id.
+    pub async fn symbols_by_id(
+        &mut self,
+        account_id: i64,
+        symbol_ids: Vec<i64>,
+    ) -> Result<Vec<ProtoOaSymbol>> {
+        let res: ProtoOaSymbolByIdRes = self
+            .request(
+                ProtoOaPayloadType::ProtoOaSymbolByIdReq,
+                &ProtoOaSymbolByIdReq {
+                    payload_type: None,
+                    ctid_trader_account_id: account_id,
+                    symbol_id: symbol_ids,
+                },
+                ProtoOaPayloadType::ProtoOaSymbolByIdRes,
+            )
+            .await?;
+        Ok(res.symbol)
+    }
+
+    /// Dane konta (saldo w centach, dźwignia) — ProtoOATraderReq.
+    pub async fn trader(&mut self, account_id: i64) -> Result<ProtoOaTrader> {
+        let res: ProtoOaTraderRes = self
+            .request(
+                ProtoOaPayloadType::ProtoOaTraderReq,
+                &ProtoOaTraderReq {
+                    payload_type: None,
+                    ctid_trader_account_id: account_id,
+                },
+                ProtoOaPayloadType::ProtoOaTraderRes,
+            )
+            .await?;
+        Ok(res.trader)
     }
 
     pub async fn subscribe_spots(&mut self, account_id: i64, symbol_ids: Vec<i64>) -> Result<()> {

@@ -34,3 +34,18 @@ password = ""                               # hasło do konta cTrader (demo)
 # Ręczne mapowanie, gdy SecurityList nie zwróci nazw (zrzut: data/ticks/fix_symbols.tsv):
 # [fix.symbol_ids]
 # XAUUSD = 41
+
+# --- trader/runner (opcjonalnie; czytane przez crates/trader i crates/runner,
+#     recorder te sekcje ignoruje) ---
+# [trader]
+# max_open_positions = 50   # limity SZEROKIE celowo (demo = poligon)
+# max_daily_orders = 500
+#
+# [runner]                  # agenci live przez Open API (crates/runner)
+# symbol = "BTCUSD"         # 24/7; XAUUSD tylko pn-pt
+# qty = 0.05                # jednostki bazowe (1 = 1 oz XAUUSD / 1 BTC)
+# enter_bp = 5.0            # prog wejscia trend followera (bp w lookback_ms)
+# trail_bp = 5.0            # trailing stop (bp od najkorzystniejszego mid)
+# max_hold_ms = 300000
+# cooldown_ms = 30000
+# report_interval_min = 30  # snapshot statystyk + raport LLM (LM Studio)

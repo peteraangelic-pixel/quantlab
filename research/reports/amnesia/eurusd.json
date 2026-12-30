@@ -1,0 +1,472 @@
+{
+  "symbol": "EURUSD",
+  "n_bars": 944491,
+  "n_sessions": 141,
+  "span": [
+    1704146460000,
+    1784321640000
+  ],
+  "cost_rt": 0.00012,
+  "results": {
+    "phase_W90_c1": {
+      "half1": {
+        "gross": -0.0,
+        "net": -0.09,
+        "turnover": 1488.0,
+        "exposure": 0.0686,
+        "max_dd": -0.12,
+        "n_trades": 1488,
+        "daily_sharpe": -0.147
+      },
+      "half2": {
+        "gross": 0.01,
+        "net": -0.07,
+        "turnover": 1370.0,
+        "exposure": 0.065,
+        "max_dd": -0.08,
+        "n_trades": 1370,
+        "daily_sharpe": -0.167
+      }
+    },
+    "fakeout_W90_c1": {
+      "half1": {
+        "gross": 0.01,
+        "net": -0.02,
+        "turnover": 524.0,
+        "exposure": 0.0267,
+        "max_dd": -0.04,
+        "n_trades": 524,
+        "daily_sharpe": -0.067
+      },
+      "half2": {
+        "gross": -0.0,
+        "net": -0.04,
+        "turnover": 540.0,
+        "exposure": 0.0277,
+        "max_dd": -0.05,
+        "n_trades": 540,
+        "daily_sharpe": -0.113
+      }
+    },
+    "onlineq_W90_c1": {
+      "half1": {
+        "gross": -0.02,
+        "net": -24.98,
+        "turnover": 415968.0,
+        "exposure": 0.657,
+        "max_dd": -24.98,
+        "n_trades": 312598,
+        "daily_sharpe": -2.263,
+        "median_net": -24.98,
+        "n_pos_seeds": 0
+      },
+      "half2": {
+        "gross": -0.01,
+        "net": -24.72,
+        "turnover": 411852.0,
+        "exposure": 0.658,
+        "max_dd": -24.72,
+        "n_trades": 308663,
+        "daily_sharpe": -2.276,
+        "median_net": -24.72,
+        "n_pos_seeds": 0
+      }
+    },
+    "AL_W90_c1": {
+      "half1": {
+        "gross": 0.07,
+        "net": 0.06,
+        "turnover": 138.0,
+        "exposure": 1.0,
+        "max_dd": -0.1,
+        "n_trades": 138,
+        "daily_sharpe": 0.034
+      },
+      "half2": {
+        "gross": 0.06,
+        "net": 0.05,
+        "turnover": 144.0,
+        "exposure": 1.0,
+        "max_dd": -0.06,
+        "n_trades": 144,
+        "daily_sharpe": 0.031
+      }
+    },
+    "AS_W90_c1": {
+      "half1": {
+        "gross": -0.07,
+        "net": -0.08,
+        "turnover": 138.0,
+        "exposure": 1.0,
+        "max_dd": -0.15,
+        "n_trades": 138,
+        "daily_sharpe": -0.044
+      },
+      "half2": {
+        "gross": -0.06,
+        "net": -0.07,
+        "turnover": 144.0,
+        "exposure": 1.0,
+        "max_dd": -0.12,
+        "n_trades": 144,
+        "daily_sharpe": -0.041
+      }
+    },
+    "flat_W90_c1": {
+      "half1": {
+        "gross": 0.0,
+        "net": 0.0,
+        "turnover": 0.0,
+        "exposure": 0.0,
+        "max_dd": 0.0,
+        "n_trades": 0,
+        "daily_sharpe": 0.0
+      },
+      "half2": {
+        "gross": 0.0,
+        "net": 0.0,
+        "turnover": 0.0,
+        "exposure": 0.0,
+        "max_dd": 0.0,
+        "n_trades": 0,
+        "daily_sharpe": 0.0
+      }
+    },
+    "MOM60_W90_c1": {
+      "half1": {
+        "gross": -0.18,
+        "net": -3.64,
+        "turnover": 57754.0,
+        "exposure": 0.9832,
+        "max_dd": -3.65,
+        "n_trades": 32550,
+        "daily_sharpe": -1.336
+      },
+      "half2": {
+        "gross": -0.35,
+        "net": -3.81,
+        "turnover": 57610.0,
+        "exposure": 0.9845,
+        "max_dd": -3.81,
+        "n_trades": 31690,
+        "daily_sharpe": -1.336
+      }
+    },
+    "REV60_W90_c1": {
+      "half1": {
+        "gross": 0.18,
+        "net": -3.29,
+        "turnover": 57754.0,
+        "exposure": 0.9832,
+        "max_dd": -3.31,
+        "n_trades": 32550,
+        "daily_sharpe": -1.642
+      },
+      "half2": {
+        "gross": 0.35,
+        "net": -3.11,
+        "turnover": 57610.0,
+        "exposure": 0.9845,
+        "max_dd": -3.11,
+        "n_trades": 31690,
+        "daily_sharpe": -1.552
+      }
+    },
+    "RANDOM60_W90_c1": {
+      "half1": {
+        "gross": -0.01,
+        "net": -0.43,
+        "turnover": 6964.0,
+        "exposure": 0.6607,
+        "max_dd": -0.45,
+        "n_trades": 5314,
+        "daily_sharpe": -0.274,
+        "median_net": -0.43,
+        "n_pos_seeds": 0
+      },
+      "half2": {
+        "gross": 0.03,
+        "net": -0.38,
+        "turnover": 6884.0,
+        "exposure": 0.6655,
+        "max_dd": -0.41,
+        "n_trades": 5186,
+        "daily_sharpe": -0.271,
+        "median_net": -0.38,
+        "n_pos_seeds": 0
+      }
+    },
+    "phase_W90_c2": {
+      "half1": {
+        "gross": -0.0,
+        "net": -0.18,
+        "turnover": 1488.0,
+        "exposure": 0.0686,
+        "max_dd": -0.2,
+        "n_trades": 1488,
+        "daily_sharpe": -0.291
+      },
+      "half2": {
+        "gross": 0.01,
+        "net": -0.15,
+        "turnover": 1370.0,
+        "exposure": 0.065,
+        "max_dd": -0.16,
+        "n_trades": 1370,
+        "daily_sharpe": -0.354
+      }
+    },
+    "fakeout_W90_c2": {
+      "half1": {
+        "gross": 0.01,
+        "net": -0.05,
+        "turnover": 524.0,
+        "exposure": 0.0267,
+        "max_dd": -0.07,
+        "n_trades": 524,
+        "daily_sharpe": -0.156
+      },
+      "half2": {
+        "gross": -0.0,
+        "net": -0.07,
+        "turnover": 540.0,
+        "exposure": 0.0277,
+        "max_dd": -0.07,
+        "n_trades": 540,
+        "daily_sharpe": -0.21
+      }
+    },
+    "onlineq_W90_c2": {
+      "half1": {
+        "gross": -0.01,
+        "net": -49.95,
+        "turnover": 416150.0,
+        "exposure": 0.6572,
+        "max_dd": -49.95,
+        "n_trades": 312467,
+        "daily_sharpe": -2.279,
+        "median_net": -49.96,
+        "n_pos_seeds": 0
+      },
+      "half2": {
+        "gross": 0.07,
+        "net": -49.38,
+        "turnover": 412116.0,
+        "exposure": 0.6579,
+        "max_dd": -49.38,
+        "n_trades": 309015,
+        "daily_sharpe": -2.299,
+        "median_net": -49.4,
+        "n_pos_seeds": 0
+      }
+    },
+    "phase_W60_c1": {
+      "half1": {
+        "gross": -0.04,
+        "net": -0.16,
+        "turnover": 2048.0,
+        "exposure": 0.0947,
+        "max_dd": -0.18,
+        "n_trades": 2048,
+        "daily_sharpe": -0.302
+      },
+      "half2": {
+        "gross": -0.02,
+        "net": -0.13,
+        "turnover": 1804.0,
+        "exposure": 0.084,
+        "max_dd": -0.14,
+        "n_trades": 1804,
+        "daily_sharpe": -0.263
+      }
+    },
+    "fakeout_W60_c1": {
+      "half1": {
+        "gross": 0.0,
+        "net": -0.04,
+        "turnover": 680.0,
+        "exposure": 0.0355,
+        "max_dd": -0.05,
+        "n_trades": 680,
+        "daily_sharpe": -0.121
+      },
+      "half2": {
+        "gross": -0.0,
+        "net": -0.04,
+        "turnover": 618.0,
+        "exposure": 0.0321,
+        "max_dd": -0.05,
+        "n_trades": 618,
+        "daily_sharpe": -0.109
+      }
+    },
+    "onlineq_W60_c1": {
+      "half1": {
+        "gross": -0.02,
+        "net": -25.1,
+        "turnover": 417898.0,
+        "exposure": 0.6599,
+        "max_dd": -25.1,
+        "n_trades": 314033,
+        "daily_sharpe": -2.327,
+        "median_net": -25.1,
+        "n_pos_seeds": 0
+      },
+      "half2": {
+        "gross": -0.06,
+        "net": -24.84,
+        "turnover": 412882.0,
+        "exposure": 0.6595,
+        "max_dd": -24.84,
+        "n_trades": 310271,
+        "daily_sharpe": -2.338,
+        "median_net": -24.84,
+        "n_pos_seeds": 0
+      }
+    },
+    "phase_W60_c2": {
+      "half1": {
+        "gross": -0.04,
+        "net": -0.28,
+        "turnover": 2048.0,
+        "exposure": 0.0947,
+        "max_dd": -0.3,
+        "n_trades": 2048,
+        "daily_sharpe": -0.515
+      },
+      "half2": {
+        "gross": -0.02,
+        "net": -0.24,
+        "turnover": 1804.0,
+        "exposure": 0.084,
+        "max_dd": -0.24,
+        "n_trades": 1804,
+        "daily_sharpe": -0.463
+      }
+    },
+    "fakeout_W60_c2": {
+      "half1": {
+        "gross": 0.0,
+        "net": -0.08,
+        "turnover": 680.0,
+        "exposure": 0.0355,
+        "max_dd": -0.09,
+        "n_trades": 680,
+        "daily_sharpe": -0.246
+      },
+      "half2": {
+        "gross": -0.0,
+        "net": -0.07,
+        "turnover": 618.0,
+        "exposure": 0.0321,
+        "max_dd": -0.08,
+        "n_trades": 618,
+        "daily_sharpe": -0.211
+      }
+    },
+    "phase_W120_c1": {
+      "half1": {
+        "gross": -0.0,
+        "net": -0.08,
+        "turnover": 1234.0,
+        "exposure": 0.0573,
+        "max_dd": -0.09,
+        "n_trades": 1234,
+        "daily_sharpe": -0.191
+      },
+      "half2": {
+        "gross": -0.02,
+        "net": -0.09,
+        "turnover": 1144.0,
+        "exposure": 0.0538,
+        "max_dd": -0.09,
+        "n_trades": 1144,
+        "daily_sharpe": -0.23
+      }
+    },
+    "fakeout_W120_c1": {
+      "half1": {
+        "gross": -0.01,
+        "net": -0.04,
+        "turnover": 440.0,
+        "exposure": 0.0219,
+        "max_dd": -0.05,
+        "n_trades": 440,
+        "daily_sharpe": -0.12
+      },
+      "half2": {
+        "gross": -0.0,
+        "net": -0.03,
+        "turnover": 426.0,
+        "exposure": 0.022,
+        "max_dd": -0.04,
+        "n_trades": 426,
+        "daily_sharpe": -0.105
+      }
+    },
+    "onlineq_W120_c1": {
+      "half1": {
+        "gross": -0.01,
+        "net": -24.87,
+        "turnover": 414324.0,
+        "exposure": 0.6543,
+        "max_dd": -24.87,
+        "n_trades": 311090,
+        "daily_sharpe": -2.213,
+        "median_net": -24.87,
+        "n_pos_seeds": 0
+      },
+      "half2": {
+        "gross": -0.07,
+        "net": -24.61,
+        "turnover": 408988.0,
+        "exposure": 0.6533,
+        "max_dd": -24.61,
+        "n_trades": 307381,
+        "daily_sharpe": -2.223,
+        "median_net": -24.61,
+        "n_pos_seeds": 0
+      }
+    },
+    "phase_W120_c2": {
+      "half1": {
+        "gross": -0.0,
+        "net": -0.15,
+        "turnover": 1234.0,
+        "exposure": 0.0573,
+        "max_dd": -0.16,
+        "n_trades": 1234,
+        "daily_sharpe": -0.363
+      },
+      "half2": {
+        "gross": -0.02,
+        "net": -0.16,
+        "turnover": 1144.0,
+        "exposure": 0.0538,
+        "max_dd": -0.16,
+        "n_trades": 1144,
+        "daily_sharpe": -0.394
+      }
+    },
+    "fakeout_W120_c2": {
+      "half1": {
+        "gross": -0.01,
+        "net": -0.06,
+        "turnover": 440.0,
+        "exposure": 0.0219,
+        "max_dd": -0.07,
+        "n_trades": 440,
+        "daily_sharpe": -0.204
+      },
+      "half2": {
+        "gross": -0.0,
+        "net": -0.05,
+        "turnover": 426.0,
+        "exposure": 0.022,
+        "max_dd": -0.06,
+        "n_trades": 426,
+        "daily_sharpe": -0.193
+      }
+    }
+  }
+}

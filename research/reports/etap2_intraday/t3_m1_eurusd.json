@@ -1,0 +1,79 @@
+{
+  "symbol": "EURUSD",
+  "bar_min": 1,
+  "cost_rt": 0.00012,
+  "results": {
+    "fakeout_gated_c1": {
+      "half1": {
+        "gross": -0.01,
+        "net": -0.01,
+        "n_trades": 122
+      },
+      "half2": {
+        "gross": 0.01,
+        "net": -0.0,
+        "n_trades": 126
+      }
+    },
+    "fakeout_gated_c2": {
+      "half1": {
+        "gross": -0.01,
+        "net": -0.02,
+        "n_trades": 122
+      },
+      "half2": {
+        "gross": 0.01,
+        "net": -0.01,
+        "n_trades": 126
+      }
+    },
+    "fakeout_free_c1": {
+      "half1": {
+        "gross": 0.01,
+        "net": -0.02,
+        "n_trades": 524
+      },
+      "half2": {
+        "gross": -0.0,
+        "net": -0.04,
+        "n_trades": 540
+      }
+    },
+    "fakeout_free_c2": {
+      "half1": {
+        "gross": 0.01,
+        "net": -0.05,
+        "n_trades": 524
+      },
+      "half2": {
+        "gross": -0.0,
+        "net": -0.07,
+        "n_trades": 540
+      }
+    },
+    "AL": {
+      "half1": {
+        "net": 0.06
+      },
+      "half2": {
+        "net": 0.05
+      }
+    },
+    "AS": {
+      "half1": {
+        "net": -0.08
+      },
+      "half2": {
+        "net": -0.07
+      }
+    },
+    "flat": {
+      "half1": {
+        "net": 0.0
+      },
+      "half2": {
+        "net": 0.0
+      }
+    }
+  }
+}

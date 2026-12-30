@@ -431,6 +431,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tracing",
+ "tracing-subscriber",
  "webpki-roots 0.26.11",
 ]
 
@@ -1166,6 +1167,7 @@ dependencies = [
  "fix",
  "parquet",
  "serde",
+ "tempfile",
  "tokio",
  "toml",
  "tracing",
@@ -1222,6 +1224,22 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "runner"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "ctrader",
+ "prost",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -1625,6 +1643,21 @@ dependencies = [
  "tracing",
  "tracing-core",
  "tracing-log",
+]
+
+[[package]]
+name = "trader"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "fix",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

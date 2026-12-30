@@ -1,0 +1,44 @@
+# Daty decyzji FOMC (drugi dzień posiedzenia, publikacja 14:00 ET).
+# Zakres: 2022-2025. ZWERYFIKOWANE 2026-07-06 z
+# https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm —
+# wszystkie 32 daty zgodne z kalendarzem Fed (drugi dzień posiedzenia).
+# Pominięto niezaplanowany "notation vote" z 2025-08-22 (nie było to
+# regularne posiedzenie z konferencją; decyzja świadoma — event study
+# dotyczy zaplanowanych decyzji o 14:00 ET).
+# Kolumny: date = data decyzji (ISO), time_et = godzina publikacji ET (14:00
+# dla całego zakresu 2022-2025; ET->UTC z obsługą DST liczy kod, nie plik).
+# Wiersze zaczynające się od '#' są pomijane. Dzienny loader event_study
+# czyta tylko kolumnę 'date' — dodanie 'time_et' go nie dotyka.
+date,time_et
+2022-01-26,14:00
+2022-03-16,14:00
+2022-05-04,14:00
+2022-06-15,14:00
+2022-07-27,14:00
+2022-09-21,14:00
+2022-11-02,14:00
+2022-12-14,14:00
+2023-02-01,14:00
+2023-03-22,14:00
+2023-05-03,14:00
+2023-06-14,14:00
+2023-07-26,14:00
+2023-09-20,14:00
+2023-11-01,14:00
+2023-12-13,14:00
+2024-01-31,14:00
+2024-03-20,14:00
+2024-05-01,14:00
+2024-06-12,14:00
+2024-07-31,14:00
+2024-09-18,14:00
+2024-11-07,14:00
+2024-12-18,14:00
+2025-01-29,14:00
+2025-03-19,14:00
+2025-05-07,14:00
+2025-06-18,14:00
+2025-07-30,14:00
+2025-09-17,14:00
+2025-10-29,14:00
+2025-12-10,14:00

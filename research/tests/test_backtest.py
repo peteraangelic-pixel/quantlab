@@ -114,6 +114,38 @@ def test_cancel_replace_pending_order():
     assert r.fills["lots"].to_list() == [-1.0]
 
 
+def test_powrot_do_biezacej_pozycji_anuluje_zlecenie_w_locie():
+    # Strategia zleca +1 (tick 0), po czym na ticku 10 wraca do bieżącej
+    # pozycji (0) — to jest anulowanie, nie brak decyzji. Bez tego zlecenie
+    # z ticka 0 wypełniało się mimo zmiany zdania (zawyżony obrót i koszty).
+    ticks = [t(0, 100, 101), t(10, 100, 101), t(120, 100, 101), t(130, 100, 101)]
+    r = run(
+        ticks,
+        scripted({0: 1.0, 10: 0.0}),
+        SPEC,
+        ExecParams(latency_ms=100),
+        force_close=False,
+    )
+    assert r.fills["lots"].to_list() == []
+    assert r.summary["n_fills"] == 0
+    assert r.summary["commission"] == 0.0
+
+
+def test_anulowanie_nie_blokuje_pozniejszej_decyzji():
+    # Po anulowaniu strategia musi móc wejść ponownie (zegar latencji
+    # liczony od NOWEJ decyzji, nie od anulowanej).
+    ticks = [t(0, 100, 101), t(10, 100, 101), t(20, 100, 101), t(130, 100, 101)]
+    r = run(
+        ticks,
+        scripted({0: 1.0, 10: 0.0, 20: 1.0}),
+        SPEC,
+        ExecParams(latency_ms=100),
+        force_close=False,
+    )
+    assert r.fills["lots"].to_list() == [1.0]
+    assert r.fills["ts_ms"].to_list() == [130]
+
+
 def test_reissuing_same_target_does_not_reset_latency():
     # Strategia powtarzająca ten sam cel co tick (jak buy&hold przed
     # wypełnieniem) nie może w nieskończoność odsuwać wypełnienia.
@@ -159,6 +191,18 @@ def test_random_strategy_loses_exactly_costs():
         -(r.summary["commission"] + r.summary["spread_cost"] + r.summary["slippage_cost"])
     )
     assert r.summary["net_pnl"] < 0
+
+
+def test_record_false_gives_identical_summary():
+    # Tani tryb masowych ewaluacji: summary identyczne, DataFrame'y puste.
+    ticks = [t(i, 100.00 + (i % 9) * 0.01, 100.02 + (i % 9) * 0.01) for i in range(3_000)]
+    ep = ExecParams(latency_ms=100, slippage=0.01)
+    strat = lambda: random_flipper(lots=1.0, flip_prob=0.05, seed=13)  # noqa: E731
+    full = run(ticks, strat(), SPEC, ep)
+    lean = run(ticks, strat(), SPEC, ep, record=False)
+    assert lean.summary == full.summary
+    assert len(lean.fills) == 0 and len(lean.equity) == 0
+    assert len(full.fills) == full.summary["n_fills"]
 
 
 def test_buy_and_hold_reproduces_price_move():

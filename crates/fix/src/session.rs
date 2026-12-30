@@ -110,10 +110,7 @@ impl FixReceiver {
     /// Kompletna ramka kończy się polem "10=xxx<SOH>".
     fn try_extract(&mut self) -> Option<RawMsg> {
         let pat = b"\x0110=";
-        let pos = self
-            .buf
-            .windows(pat.len())
-            .position(|w| w == pat)?;
+        let pos = self.buf.windows(pat.len()).position(|w| w == pat)?;
         let tail_start = pos + pat.len();
         let soh_off = self.buf[tail_start..].iter().position(|&b| b == SOH)?;
         let end = tail_start + soh_off + 1;

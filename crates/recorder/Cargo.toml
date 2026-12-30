@@ -15,3 +15,6 @@ toml = "0.8"
 arrow = "55"
 parquet = { version = "55", features = ["arrow", "snap"] }
 chrono = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

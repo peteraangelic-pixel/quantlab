@@ -1,0 +1,111 @@
+{
+  "symbol": "EURUSD",
+  "bar_min": 5,
+  "cost_rt": 0.00012,
+  "arms": {
+    "follow": {
+      "half1": {
+        "n": 1747,
+        "gross": 0.01,
+        "net": -0.2,
+        "hit": 0.5
+      },
+      "half2": {
+        "n": 1741,
+        "gross": 0.03,
+        "net": -0.18,
+        "hit": 0.499
+      }
+    },
+    "fade": {
+      "half1": {
+        "n": 1747,
+        "gross": -0.01,
+        "net": -0.22,
+        "hit": 0.498
+      },
+      "half2": {
+        "n": 1741,
+        "gross": -0.03,
+        "net": -0.24,
+        "hit": 0.5
+      }
+    },
+    "wal": {
+      "half1": {
+        "n": 1761,
+        "gross": -0.03,
+        "net": -0.24,
+        "hit": 0.501
+      },
+      "half2": {
+        "n": 1755,
+        "gross": -0.03,
+        "net": -0.24,
+        "hit": 0.489
+      }
+    },
+    "was": {
+      "half1": {
+        "n": 1761,
+        "gross": 0.03,
+        "net": -0.18,
+        "hit": 0.497
+      },
+      "half2": {
+        "n": 1755,
+        "gross": 0.03,
+        "net": -0.18,
+        "hit": 0.509
+      }
+    },
+    "shift_follow": {
+      "half1": {
+        "median_net": -0.25,
+        "n_seeds": 16
+      },
+      "half2": {
+        "median_net": -0.22,
+        "n_seeds": 16
+      }
+    },
+    "follow_c2": {
+      "half1": {
+        "n": 1747,
+        "gross": 0.01,
+        "net": -0.41,
+        "hit": 0.5
+      },
+      "half2": {
+        "n": 1741,
+        "gross": 0.03,
+        "net": -0.39,
+        "hit": 0.499
+      }
+    },
+    "shift_fade": {
+      "half1": {
+        "median_net": -0.17,
+        "n_seeds": 16
+      },
+      "half2": {
+        "median_net": -0.2,
+        "n_seeds": 16
+      }
+    },
+    "fade_c2": {
+      "half1": {
+        "n": 1747,
+        "gross": -0.01,
+        "net": -0.43,
+        "hit": 0.498
+      },
+      "half2": {
+        "n": 1741,
+        "gross": -0.03,
+        "net": -0.45,
+        "hit": 0.5
+      }
+    }
+  }
+}

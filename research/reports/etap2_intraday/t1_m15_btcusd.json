@@ -1,0 +1,190 @@
+{
+  "symbol": "BTCUSD",
+  "bar_min": 15,
+  "horizon": 12,
+  "n_bars": 233068,
+  "n_folds": 25,
+  "commission_ret_rt": 0.0,
+  "ic_mean": 0.0141,
+  "ic_pos_frac_h1": 0.833,
+  "ic_pos_frac_h2": 0.692,
+  "net_long_mean": -0.000691,
+  "net_short_mean": -0.001303,
+  "folds": [
+    {
+      "fold": 0,
+      "ic": 0.023,
+      "hit": 0.5346,
+      "net_long_top10%": -0.001836,
+      "net_short_bot10%": -0.000434
+    },
+    {
+      "fold": 1,
+      "ic": 0.0476,
+      "hit": 0.5376,
+      "net_long_top10%": -0.00071,
+      "net_short_bot10%": -0.004599
+    },
+    {
+      "fold": 2,
+      "ic": 0.0293,
+      "hit": 0.5135,
+      "net_long_top10%": -0.001624,
+      "net_short_bot10%": -0.002656
+    },
+    {
+      "fold": 3,
+      "ic": 0.0443,
+      "hit": 0.5254,
+      "net_long_top10%": -0.001913,
+      "net_short_bot10%": -0.001479
+    },
+    {
+      "fold": 4,
+      "ic": 0.0291,
+      "hit": 0.5023,
+      "net_long_top10%": 0.000188,
+      "net_short_bot10%": -0.003071
+    },
+    {
+      "fold": 5,
+      "ic": 0.0346,
+      "hit": 0.5001,
+      "net_long_top10%": -0.000177,
+      "net_short_bot10%": -0.001798
+    },
+    {
+      "fold": 6,
+      "ic": 0.0261,
+      "hit": 0.513,
+      "net_long_top10%": -4e-06,
+      "net_short_bot10%": -0.006402
+    },
+    {
+      "fold": 7,
+      "ic": -0.0016,
+      "hit": 0.5044,
+      "net_long_top10%": -0.002111,
+      "net_short_bot10%": -0.000522
+    },
+    {
+      "fold": 8,
+      "ic": 0.0059,
+      "hit": 0.4934,
+      "net_long_top10%": -0.002469,
+      "net_short_bot10%": -7.4e-05
+    },
+    {
+      "fold": 9,
+      "ic": 0.0136,
+      "hit": 0.4975,
+      "net_long_top10%": -0.001701,
+      "net_short_bot10%": 0.000498
+    },
+    {
+      "fold": 10,
+      "ic": -0.0191,
+      "hit": 0.4879,
+      "net_long_top10%": 0.000454,
+      "net_short_bot10%": -0.002793
+    },
+    {
+      "fold": 11,
+      "ic": 0.0057,
+      "hit": 0.5014,
+      "net_long_top10%": -0.000108,
+      "net_short_bot10%": -0.002153
+    },
+    {
+      "fold": 12,
+      "ic": -0.0059,
+      "hit": 0.5008,
+      "net_long_top10%": -0.000674,
+      "net_short_bot10%": -0.000597
+    },
+    {
+      "fold": 13,
+      "ic": 0.0039,
+      "hit": 0.4936,
+      "net_long_top10%": -0.000139,
+      "net_short_bot10%": -0.001125
+    },
+    {
+      "fold": 14,
+      "ic": 0.0441,
+      "hit": 0.5219,
+      "net_long_top10%": -0.000878,
+      "net_short_bot10%": -0.001126
+    },
+    {
+      "fold": 15,
+      "ic": 0.0325,
+      "hit": 0.526,
+      "net_long_top10%": -0.001185,
+      "net_short_bot10%": -0.000642
+    },
+    {
+      "fold": 16,
+      "ic": 0.0112,
+      "hit": 0.5083,
+      "net_long_top10%": 0.000518,
+      "net_short_bot10%": -0.000285
+    },
+    {
+      "fold": 17,
+      "ic": -0.0378,
+      "hit": 0.4805,
+      "net_long_top10%": 0.000114,
+      "net_short_bot10%": -0.001679
+    },
+    {
+      "fold": 18,
+      "ic": 0.0288,
+      "hit": 0.5071,
+      "net_long_top10%": 0.000429,
+      "net_short_bot10%": -0.000578
+    },
+    {
+      "fold": 19,
+      "ic": 0.0461,
+      "hit": 0.5014,
+      "net_long_top10%": 0.001551,
+      "net_short_bot10%": 0.00037
+    },
+    {
+      "fold": 20,
+      "ic": -0.0065,
+      "hit": 0.5065,
+      "net_long_top10%": -0.000187,
+      "net_short_bot10%": -0.000722
+    },
+    {
+      "fold": 21,
+      "ic": 0.0297,
+      "hit": 0.5106,
+      "net_long_top10%": -0.000731,
+      "net_short_bot10%": 0.000141
+    },
+    {
+      "fold": 22,
+      "ic": -0.052,
+      "hit": 0.4864,
+      "net_long_top10%": -0.001794,
+      "net_short_bot10%": -0.000891
+    },
+    {
+      "fold": 23,
+      "ic": 0.0115,
+      "hit": 0.5069,
+      "net_long_top10%": -0.001244,
+      "net_short_bot10%": 0.000263
+    },
+    {
+      "fold": 24,
+      "ic": 0.0085,
+      "hit": 0.5118,
+      "net_long_top10%": -0.001045,
+      "net_short_bot10%": -0.000232
+    }
+  ]
+}

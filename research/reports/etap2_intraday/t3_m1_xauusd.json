@@ -1,0 +1,79 @@
+{
+  "symbol": "XAUUSD",
+  "bar_min": 1,
+  "cost_rt": 0.47,
+  "results": {
+    "fakeout_gated_c1": {
+      "half1": {
+        "gross": 34.47,
+        "net": 5.8,
+        "n_trades": 122
+      },
+      "half2": {
+        "gross": -111.78,
+        "net": -134.81,
+        "n_trades": 98
+      }
+    },
+    "fakeout_gated_c2": {
+      "half1": {
+        "gross": 34.47,
+        "net": -22.87,
+        "n_trades": 122
+      },
+      "half2": {
+        "gross": -111.78,
+        "net": -157.84,
+        "n_trades": 98
+      }
+    },
+    "fakeout_free_c1": {
+      "half1": {
+        "gross": 75.26,
+        "net": -27.67,
+        "n_trades": 438
+      },
+      "half2": {
+        "gross": 246.85,
+        "net": 142.51,
+        "n_trades": 444
+      }
+    },
+    "fakeout_free_c2": {
+      "half1": {
+        "gross": 75.26,
+        "net": -130.6,
+        "n_trades": 438
+      },
+      "half2": {
+        "gross": 246.85,
+        "net": 38.17,
+        "n_trades": 444
+      }
+    },
+    "AL": {
+      "half1": {
+        "net": 876.34
+      },
+      "half2": {
+        "net": 162.15
+      }
+    },
+    "AS": {
+      "half1": {
+        "net": -1185.6
+      },
+      "half2": {
+        "net": -470.47
+      }
+    },
+    "flat": {
+      "half1": {
+        "net": 0.0
+      },
+      "half2": {
+        "net": 0.0
+      }
+    }
+  }
+}

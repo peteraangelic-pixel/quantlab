@@ -1,0 +1,79 @@
+{
+  "symbol": "USDJPY",
+  "bar_min": 5,
+  "cost_rt": 0.012,
+  "results": {
+    "fakeout_gated_c1": {
+      "half1": {
+        "gross": -5.96,
+        "net": -7.06,
+        "n_trades": 184
+      },
+      "half2": {
+        "gross": -4.1,
+        "net": -5.55,
+        "n_trades": 242
+      }
+    },
+    "fakeout_gated_c2": {
+      "half1": {
+        "gross": -5.96,
+        "net": -8.17,
+        "n_trades": 184
+      },
+      "half2": {
+        "gross": -4.1,
+        "net": -7.0,
+        "n_trades": 242
+      }
+    },
+    "fakeout_free_c1": {
+      "half1": {
+        "gross": -8.5,
+        "net": -11.0,
+        "n_trades": 418
+      },
+      "half2": {
+        "gross": -4.01,
+        "net": -6.91,
+        "n_trades": 484
+      }
+    },
+    "fakeout_free_c2": {
+      "half1": {
+        "gross": -8.5,
+        "net": -13.51,
+        "n_trades": 418
+      },
+      "half2": {
+        "gross": -4.01,
+        "net": -9.82,
+        "n_trades": 484
+      }
+    },
+    "AL": {
+      "half1": {
+        "net": 18.76
+      },
+      "half2": {
+        "net": 70.07
+      }
+    },
+    "AS": {
+      "half1": {
+        "net": -27.54
+      },
+      "half2": {
+        "net": -78.83
+      }
+    },
+    "flat": {
+      "half1": {
+        "net": 0.0
+      },
+      "half2": {
+        "net": 0.0
+      }
+    }
+  }
+}
