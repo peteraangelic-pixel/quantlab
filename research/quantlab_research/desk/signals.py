@@ -229,12 +229,21 @@ def gap_fade(lookback: int = 15, gap_pct: float = 0.006, exit_bars: int = 10,
 
 
 def composite_vote(
-    strategies: "list[tuple[object, float]] | None" = None, weight: float = 0.5
+    strategies: "list[tuple[object, float]] | None" = None, weight: float = 0.5,
+    min_vol_ratio: "float | None" = None, trend_filter: bool = False,
 ):
     """Głosowanie kilku strategii: średnia ważona głosów (-1/0/+1).
 
     To NIE jest „AI" — to deterministyczny ensemble, przykład tego, jak desk
     łączy sygnały, zanim nastąpi walidacja.
+
+    Filtry (@TheoShipsIt, bez dźwigni i bez magii):
+    - `min_vol_ratio` — wymóg wolumenu: volume/vol_sma >= próg dla NOWEGO
+      wejścia (w oryginale „VOLUME >= 2.5x avg 30m"); brak danych = brak
+      wejścia (nie zgadujemy). Wyjścia/redukcje przechodzą zawsze.
+    - `trend_filter` — głosy tylko W KIERUNKU trendu (ema_fast vs ema_slow
+      na instrumencie; to PROXY filtra BTC — pełny cross-market z prawdziwą
+      serią BTC liczy crossmarket.py).
     """
 
     if strategies is None:
@@ -262,8 +271,38 @@ def composite_vote(
         elif score < -0.33:
             target = -weight
         else:
-            target = None
-        return Signal(target, "vote=" + "; ".join(parts[:3]), meta={"score": score})
+            return Signal(None, "vote=" + "; ".join(parts[:3]), meta={"score": score})
+
+        # filtry wiążą tylko NOWE wejścia / zwiększenie ekspozycji
+        vote_dir = 1.0 if target > 0 else -1.0
+        increases = vote_dir * ctx.position < 0 or (
+            vote_dir * ctx.position == 0 and ctx.position == 0.0
+        )
+        if increases:
+            if min_vol_ratio is not None:
+                vol_sma = ctx.last("vol_sma") if "vol_sma" in ctx.ind else float("nan")
+                vol = float(ctx.bars["volume"][-1])
+                if vol_sma != vol_sma or vol_sma <= 0:
+                    return Signal(None, "vote: filtr wolumenu — brak danych vol_sma "
+                                         "(no data = no entry)", meta={"score": score})
+                ratio = vol / vol_sma
+                if ratio < min_vol_ratio:
+                    return Signal(None, f"vote: filtr wolumenu {ratio:.2f}x < "
+                                  f"{min_vol_ratio:.2f}x (TheoShipsIt)", meta={"score": score})
+            if trend_filter:
+                ef = ctx.last("ema_fast") if "ema_fast" in ctx.ind else float("nan")
+                es = ctx.last("ema_slow") if "ema_slow" in ctx.ind else float("nan")
+                if ef != ef or es != es:
+                    return Signal(None, "vote: filtr trendu — brak danych EMA "
+                                         "(no data = no entry)", meta={"score": score})
+                if vote_dir > 0 and ef < es:
+                    return Signal(None, "vote: filtr trendu — long pod EMA slow "
+                                         "(trend proxy)", meta={"score": score})
+                if vote_dir < 0 and ef > es:
+                    return Signal(None, "vote: filtr trendu — short nad EMA slow "
+                                         "(trend proxy)", meta={"score": score})
+        return Signal(target, "vote=" + "; ".join(parts[:3]),
+                      meta={"score": score})
 
     return strat
 
