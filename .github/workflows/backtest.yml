@@ -24,8 +24,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Instalacja pakietu (z zależnościami desku)
-        run: pip install -e "./research[desk]"
+      - name: Instalacja pakietu (desk + dev/pytest)
+        run: pip install -e "./research[desk,dev]"
       - name: Doctor (środowisko)
         run: quantlab-desk doctor
       - name: Testy
