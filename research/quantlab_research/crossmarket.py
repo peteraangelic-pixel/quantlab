@@ -125,7 +125,12 @@ def granger_pvalues(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", FutureWarning)
         warnings.simplefilter("ignore", DeprecationWarning)
-        results = grangercausalitytests(data, maxlag=max_lag, verbose=False)
+        # statsmodels >= 0.14.6 usunęło `verbose`; starsze wymagają go? Nie —
+        # było opcjonalne. Próbujemy nowego API, fallback na wywołanie bez it.
+        try:
+            results = grangercausalitytests(data, maxlag=max_lag, verbose=False)
+        except TypeError:
+            results = grangercausalitytests(data, maxlag=max_lag)
     return {lag: float(res[0]["ssr_ftest"][1]) for lag, res in results.items()}
 
 

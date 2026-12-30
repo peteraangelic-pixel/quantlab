@@ -1,8 +1,9 @@
 name: hflab
 
 # Nocna pętla uczenia się HF Microstructure Lab (docs/DESK.md §6):
-# 1. dane: CCXT (realne OHLCV; fallback syntetyki gdy sieć padnie),
-# 2. mikrostruktura: OFI/spread/intensywność z ticków lub świec,
+# 1. dane: syntetyczne ticki (OFI wymaga wolumenów bid/ask z księgi, których
+#    publiczne OHLCV nie mają; realna księga → recorder + Etap ticków),
+# 2. mikrostruktura: OFI/spread/intensywność z ticków,
 # 3. walk-forward po gridzie progów OFI (expanding window, parametry
 #    z treningu, metryki OOS),
 # 4. deflated Sharpe (korekta o liczbę prób) — akceptacja tylko >= 0.95,
