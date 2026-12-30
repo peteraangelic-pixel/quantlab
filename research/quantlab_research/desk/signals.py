@@ -185,8 +185,14 @@ STRATEGIES = {
 }
 
 
-def make_strategy(name: str, params: "dict | None" = None):
-    """Fabryka strategii po nazwie (CLI/MCP). params np. {"weight": 0.3}."""
+def make_strategy(name: "str | Callable", params: "dict | None" = None):
+    """Fabryka strategii po nazwie (CLI/MCP).
+
+    `name` może być też gotową fabryką (callable) — wtedy przechodzi bez
+    zmian (tak podpinają się strategie mikrostrukturalne z learning.py).
+    """
+    if callable(name):
+        return name
     if name not in STRATEGIES:
         raise ValueError(f"nieznana strategia {name!r}; dostępne: {sorted(STRATEGIES)}")
     params = dict(params or {})

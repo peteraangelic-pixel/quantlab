@@ -161,10 +161,63 @@ z `docs/DECISIONS.md`.
 
 ## 5. Czego tu świadomie NIE ma
 
-- **Live execution** — PaperBroker tylko; włączenie Freqtrade w trybie
-  dry-run/live to Etap 5 ROADMAP (po walk-forward i paper kilku tygodni).
+- **Live execution** — PaperBroker/MakerBroker tylko; włączenie Freqtrade w
+  trybie dry-run/live to Etap 5 ROADMAP (po walk-forward i paper kilku tygodni).
 - **„Szybkiego zarabiania"** — posty z X obiecują tysiące procent; cytowane
   tam liczby nie są weryfikowalne (patrz `docs/DECISIONS.md`). Desk służy do
   badania strategii na realnych kosztach (spread/poślizg/prowizja), a metryki
   liczone są uczciwie (Sharpe z per-bar returns, DD od szczytu).
 - **Sekretów w repo** — `.gitignore` wyklucza konfigi brokera i `data/`.
+
+## 6. HF Microstructure Lab — częstotliwość, koszty i uczenie się
+
+Odpowiedź na pytanie „tysiące mikro-transakcji = duże zyski?": **tylko gdy
+egzekucja jest tania**. Liczby (round-trip × 25% kapitału × transakcje/dzień):
+
+| Transakcji/dzień | 0.20% (spot taker) | 0.04% (futures maker) |
+|---|---|---|
+| 50 | drag 2.5% /dzień | 0.5% |
+| 200 | **drag 10% /dzień** | 2.0% |
+
+Własny backtest tej samej strategii: koszty **766 USD przy takerze 0.1%
+vs 171 USD przy makerze 0.02%**. Dlatego HF Lab jest **maker-only**.
+
+Trzy moduły (testy: `research/tests/test_hflab.py`, 12 testów):
+
+### 6a. `desk/maker.py` — MakerBroker + Binance Testnet
+
+- zlecenie limit kolejkowane na zamknięciu świecy, fill TYLKO gdy następna
+  świeca przebije limit (model bez kolejki księgi — minusowy, uczciwy),
+- fee maker 0.02% (taker 0.1% tylko przy kill-switch flatten — redukcja
+  ryzyka nie może czekać na fill),
+- TTL: niewypełnione zlecenie wygasa po n świecach,
+- `TestnetClient` — prawdziwe zlecenia DEMO na Binance Spot Testnet
+  (`set_sandbox_mode(True)`, klucze z env `BINANCE_TESTNET_KEY/_SECRET`;
+  bez kluczy → jasny błąd i paper MakerBroker).
+
+### 6b. `desk/microstructure.py` — OFI i cechy księgi
+
+`OFI = (Q_bid − Q_ask)/(Q_bid + Q_ask)` (formuła z artykułu @Naiivy9) plus
+spread w bp, intensywność handlu — wszystko per-bucket na tickach w formacie
+recordera. Strategia `ofi_mean_reversion`: skrajny order flow → pozycja
+przeciwna. Cechy czytane z mapy ts_ms, więc desk widzi zwykłą strategię wagi.
+
+### 6c. `desk/learning.py` — pętla uczenia się (protokół DECISIONS.md w kodzie)
+
+- **walk-forward expanding**: parametry z treningu, metryki OOS na oknie
+  testowym; okno przesuwa się do przodu,
+- **deflated Sharpe** (Bailey & López de Prado): korekta o liczbę prób,
+  skośność i kurtozę; akceptacja konfiguracji **tylko DSR ≥ 0.95**,
+- **rejestr eksperymentów** (JSONL) + `retrain()` → `best_config.json`,
+- workflow `hflab.yml` robi to NOCNIE na realnych danych (CCXT) i zostawia
+  artefakt z historią.
+
+Wynik demonstracyjny (dane syntetyczne, 60k ticków): OOS PnL +644 przy
+maker-fee, ale **DSR = 0.38 → accepted=False** — protokół odrzuca strategię,
+której edge nie jest statystycznie pewny. Tak ma wyglądać dyscyplina.
+
+Uruchomienie:
+
+```bash
+quantlab-desk hflab --ticks 60000 --folds 4 --enters 0.3,0.4,0.5,0.6,0.7
+```

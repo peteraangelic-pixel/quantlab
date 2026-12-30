@@ -138,6 +138,48 @@ def _cmd_mcp(args) -> int:
     return 0
 
 
+def _cmd_hflab(args) -> int:
+    """HF Microstructure Lab: ticki → OFI → walk-forward → rejestr → retrain."""
+    from .learning import ExperimentStore, retrain, walk_forward
+    from .maker import MakerBroker  # noqa: F401 (referencja modułu)
+    from .microstructure import compute_micro_features, micro_edge_summary, ofi_mean_reversion
+
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    from .bars import ticks_to_bars
+    from .synthetic import generate_ticks
+
+    ticks = generate_ticks(n=args.ticks, seed=args.seed)
+    feats = compute_micro_features(ticks, args.timeframe)
+    print("mikrostruktura:", json.dumps(micro_edge_summary(feats), indent=2))
+
+    bars = ticks_to_bars(ticks, args.timeframe)
+    factory = lambda params: ofi_mean_reversion(  # noqa: E731
+        feats, enter=params["enter"], weight=args.weight
+    )
+    grid = [{"enter": float(e)} for e in args.enters.split(",")]
+    registry = ExperimentStore(out / "experiments.jsonl")
+    summary = walk_forward(
+        bars,
+        factory,
+        grid,
+        timeframe=args.timeframe,
+        k_folds=args.folds,
+        fee_rate=0.0002,  # MAKER — cały sens HF; taker 0.1% zjada edge
+        registry=registry,
+        tags={"source": "synthetic", "strategy": "ofi_mean_reversion"},
+    )
+    print(
+        f"\nwalk-forward: folds={summary['k_folds']} trials={summary['n_trials']} "
+        f"| OOS PnL={summary['oos_total_pnl']:+.2f} "
+        f"| DSR={summary['dsr']['dsr'] and round(summary['dsr']['dsr'], 3)} "
+        f"| accepted={summary['accepted']}"
+    )
+    best = retrain(registry.path, out / "best_config.json")
+    print("retrain → best_config.json:", json.dumps(best, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="quantlab-desk",
@@ -190,6 +232,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     mcp = sub.add_parser("mcp", help="serwer MCP (FastMCP) dla AI")
     mcp.set_defaults(func=_cmd_mcp)
+
+    h = sub.add_parser("hflab", help="HF Microstructure Lab: OFI + walk-forward + retrain")
+    h.add_argument("--ticks", type=int, default=40_000)
+    h.add_argument("--timeframe", default="1m")
+    h.add_argument("--seed", type=int, default=11)
+    h.add_argument("--folds", type=int, default=4)
+    h.add_argument("--enters", default="0.3,0.4,0.5,0.6,0.7",
+                   help="próg OFI do grid search (po przecinku)")
+    h.add_argument("--weight", type=float, default=0.5)
+    h.add_argument("--out-dir", default="out/hflab")
+    h.set_defaults(func=_cmd_hflab)
     return p
 
 

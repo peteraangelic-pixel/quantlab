@@ -54,9 +54,17 @@ def _sanitize(obj):
 
 
 class Desk:
-    def __init__(self, config: "DeskConfig | None" = None, store: "JsonlStore | None" = None):
+    def __init__(
+        self,
+        config: "DeskConfig | None" = None,
+        store: "JsonlStore | None" = None,
+        broker: "PaperBroker | object | None" = None,
+    ):
         self.config = config or DeskConfig()
-        self.broker = PaperBroker(
+        # Broker można podmienić (MakerBroker w HF Lab, TestnetBroker w demo);
+        # interfejs: position/equity/snapshot/market_order (+ opcjonalnie
+        # on_bar_close/flatten — patrz on_bar).
+        self.broker = broker if broker is not None else PaperBroker(
             starting_cash=self.config.starting_cash,
             fee_rate=self.config.fee_rate,
             slippage=self.config.slippage,
@@ -90,6 +98,11 @@ class Desk:
         """
         if isinstance(bar, Bar):
             bar = bar.to_dict()
+        # MakerBroker (i podobne) wypełniają oczekujące zlecenia cenami TEJ
+        # świecy — zanim policzymy pozycję/equity dla bieżącej decyzji.
+        hook = getattr(self.broker, "on_bar_close", None)
+        if hook is not None:
+            hook(bar)
         self.bars.append(bar)
         if ind_row is None:
             df = bars_to_frame(self.bars)
@@ -125,7 +138,12 @@ class Desk:
         elif not rd.allowed and self.risk.limits.kill_switch and position != 0.0:
             # Kill switch: spłaszczamy pozycję (to REDUKCJA ryzyka, więc dozwolona
             # mimo blokady nowych zleceń — jak realny „flatten" u brokera).
-            fill = self.broker.market_order(self.config.symbol, 0.0, price, ts_ms)
+            # MakerBroker: flatten jest natychmiastowy (taker); PaperBroker: market.
+            flatten = getattr(self.broker, "flatten", None)
+            if flatten is not None:
+                fill = flatten(self.config.symbol, price, ts_ms)
+            else:
+                fill = self.broker.market_order(self.config.symbol, 0.0, price, ts_ms)
 
         equity = self.broker.equity({self.config.symbol: price})
         position = self.broker.position(self.config.symbol)
