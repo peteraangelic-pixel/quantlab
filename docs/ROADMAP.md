@@ -79,6 +79,47 @@ przetasowuje kolejność względem samej zmienności (BTC z 1. na 4.).
 Cotygodniowy automat baseline: `ops/install-weekly-baseline-task.ps1`
 (LOKALNY — ticki nie są w repo; sanity gate + wpisy do experiments.jsonl).
 
+## Etap 2.5 — Desk: papierowy terminal live + HF Microstructure Lab (NOWY, 2026-12-30)
+
+Pomost między badaniem (Etapy 2–4) a wykonaniem (Etap 5): zamknięty desk
+świeca→wskaźnik→sygnał→risk→broker→log→raport, dashboard na żywo, serwer MCP
+dla AI, nocna pętla walk-forward. Wszystko paper/testnet, sterowane z GitHub
+Actions (cron = rola Prefect z posta @Lipdryy). Szczegóły: `docs/DESK.md`.
+
+Zrealizowane 2026-12-29/30 (`research/quantlab_research/desk/`, 278 testów):
+- bars/indicators/signals (6 strategii wagowych), risk (kill switch z
+  flatten, limity), PaperBroker + **MakerBroker** (maker-only, 2 bp —
+  liczbą: 200 transakcji/dzień = drag 10%/dzień na takerze vs 2% na makerze),
+  portfolio, store JSONL/Parquet/Timescale, report HTML, dashboard
+  (WebSocket live + statyczny REPLAY na GitHub Pages z REALNYM BTC/USDT
+  z OKX przez CCXT), mcp_server (11 narzędzi), live.py (fallback 5 giełd),
+  microstructure.py (OFI z artykułu @Naiivy9), learning.py (walk-forward
+  expanding + **deflated Sharpe** próg 0.95 + rejestr + retrain).
+- Workflows: backtest.yml (matrix 12 równoległych), desk-live.yml (cron 30 min),
+  dashboard-pages.yml (cron 1 h → gh-pages), hflab.yml (cron nocny).
+- Dyscyplina działa: OFI na szumie ma OOS PnL +644, ale **DSR 0.38 →
+  accepted=False** — protokół odrzuca (dokładnie cel protokołu).
+
+Dodane 2026-12-30 z analizy 10 postów X (`docs/POSTY-ANALIZA-2026-12-30.md`):
+- **memory_gate.py** — pamięć strat jako twardy filtr: każdy stratny
+  round-trip → rekord (pattern z faktów wejścia + wynik + lekcja; missing =
+  None), pattern uzbraja się po min strat, brama SKIP(≥80)/WATCH(60–79)/clear
+  na nowych wejściach. **„Memory can only say no" — nigdy nie zmienia
+  rozmiaru** (@0xGull, 3,97M wyświetleń). Skipi → JSONL.
+- **audit_skips()** — „niedzielny audyt": skuteczność bloków (dumped/flat/up)
+  N świec po skipie, bez look-ahead; miss_rate > 20% = pamięć zbyt luźna.
+- Kolejność dalej: ticket-ID approval w MCP (wzorzec HyperGrok — „bot, który
+  umie czytać aprobatę, umiałby ją też napisać"), strategie trailing-stop
+  i gap-fade (@evanmori) do matrixa hflab, warunki volume/BTC-filter
+  (@TheoShipsIt), symulator 5-min rynków BTC (Chainlink TWAP 60s, invariant
+  1 UP+1 DOWN=$1) jako badanie selekcji okien (@ZJPG123: skip 7/10 okien
+  odwraca fee-drag na zysk) — paper, bez realnych zakładek (PL).
+
+**Wyjście z etapu:** 4 tygodnie cronów bez awarii + memory-gate audytowany
+z miss_rate < 20% + przynajmniej jedna konfiguracja z DSR ≥ 0.95 na danych
+z CCXT (nie syntetycznych) → dopiero wtedy rozmawiamy o Etapie 5 na realnym
+rachunku demo.
+
 ## Etap 3 — Warstwa kontekstu (kalendarz + LLM offline) — CZĘŚCIOWO GOTOWY
 Ingest kalendarza ekonomicznego (czas publikacji znany z góry) + lokalny
 LLM do ekstrakcji zdarzeń → cechy reżimowe i okna blackout.
@@ -154,3 +195,12 @@ prawdę o kosztach. **Wyjście:** różnica live/backtest < ustalony próg.
 
 ## Etap 7 — Skalowanie badań
 Retrening ciągły, monitoring dryfu, kolejne generacje strategii.
+
+Dołożone 2026-12-30 (z analizy postów, `docs/POSTY-ANALIZA-2026-12-30.md`):
+kandydaci na orkiestrację „many desks" — `a2aproject/A2A` (komunikacja
+agent-agent), `mem0ai/mem0` (pamięć persistent między sesjami),
+`BerriAI/litellm` (routing modeli), `Arize-ai/phoenix` (observability) —
+łączą desk + hflab + forward monitor w jeden układ, gdy będzie ich więcej
+niż jeden (@thegreatest_sv). Odrzucone z postów: leverage 25× (marketing),
+pump.fun execution (Solana wallet + rug-pull poza zakresem), sports/odds
+arbitrage (legalność PL), copy-boty Telegram (affiliate).
